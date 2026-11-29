@@ -64,6 +64,7 @@ implementations:
     version: "1.0.21"
     revision: "902f5e0d4ac041778ceb84376d4f85c2c8570425"   # tag v1.0.21
     lock: "adapters/tahu/dependencies.sha256"   # every jar of the runtime class path by sha256
+    build_plugin: "org.apache.maven.plugins:maven-dependency-plugin:3.8.1"   # resolves the jars; Dockerfile ARG DEPENDENCY_PLUGIN and pom.xml pluginManagement
     license: "EPL-2.0"
     language: "Java"
     independent_engine: true
