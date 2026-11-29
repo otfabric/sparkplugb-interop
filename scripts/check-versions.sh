@@ -74,6 +74,26 @@ for name in $(names implementations); do
     else
         bad "${name}: ${lock} does not pin version ${version}"
     fi
+    # build_plugin (Maven adapters): group:artifact:version, the same in the
+    # Dockerfile (ARG DEPENDENCY_PLUGIN) and in the pluginManagement of pom.xml.
+    plugin=$(field implementations "${name}" build_plugin)
+    if [[ -n "${plugin}" ]]; then
+        if [[ ! "${plugin}" =~ ^[A-Za-z0-9_.-]+:([A-Za-z0-9_.-]+):([0-9][A-Za-z0-9_.-]*)$ ]]; then
+            bad "${name}: build_plugin '${plugin}' is not group:artifact:version"
+        else
+            artifact=${BASH_REMATCH[1]} plugin_version=${BASH_REMATCH[2]}
+            if grep -qxF -- "ARG DEPENDENCY_PLUGIN=${plugin}" "adapters/${name}/Dockerfile"; then
+                ok "${name}: Dockerfile runs ${plugin}"
+            else
+                bad "${name}: Dockerfile does not set ARG DEPENDENCY_PLUGIN=${plugin}"
+            fi
+            pom_version=$(awk -v a="<artifactId>${artifact}</artifactId>" '
+                index($0, a) { found = 1; next }
+                found && /<version>/ { gsub(/.*<version>|<\/version>.*/, ""); print; exit }' "adapters/${name}/pom.xml")
+            if [[ "${pom_version}" == "${plugin_version}" ]]; then ok "${name}: pom.xml pins ${artifact} ${plugin_version}"
+            else bad "${name}: pom.xml pins ${artifact} '${pom_version}', versions.yaml ${plugin_version}"; fi
+        fi
+    fi
 done
 if [[ " ${make_adapters} " == " ${published[*]} " ]]; then ok "Makefile ADAPTERS: ${make_adapters}"
 else bad "Makefile ADAPTERS is '${make_adapters}', versions.yaml publishes '${published[*]}' (same order)"; fi

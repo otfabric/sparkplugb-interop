@@ -18,15 +18,38 @@ FROM ${BASE_REGISTRY}/maven:3.9.16-eclipse-temurin-21-noble@${MAVEN_DIGEST} AS b
 
 # The upstream release, from Maven Central; dependencies.sha256 pins every jar.
 ARG TAHU_VERSION=1.0.21
+# The plugin that resolves the dependencies, by full coordinate: the prefix
+# "dependency:" makes Maven download the plugin group metadata from Maven
+# Central first, and when that download fails it reports only "No plugin found
+# for prefix 'dependency'". Same version as pom.xml and versions.yaml
+# (tahu.build_plugin); scripts/check-versions.sh checks all three.
+ARG DEPENDENCY_PLUGIN=org.apache.maven.plugins:maven-dependency-plugin:3.8.1
 
 WORKDIR /src
 COPY adapters/tahu/pom.xml adapters/tahu/dependencies.sha256 /src/
 # Maven verifies the repository checksums (--strict-checksums); the resolved
 # runtime jars must then match dependencies.sha256 exactly.
+# Downloads from Maven Central fail now and then (rate limiting, stalled
+# connections). Maven retries a 429 or 503 by itself (retryHandler); a timeout
+# or a refused connection it does not retry, so the whole resolution runs up to
+# three times. The local repository keeps what was already verified, and
+# Maven does not cache transfer errors, so a rerun fetches only what is
+# missing. --no-transfer-progress instead of -q keeps Maven's warnings about
+# failed transfers in the build log.
 RUN set -eu; \
     grep -q "<tahu.version>${TAHU_VERSION}</tahu.version>" pom.xml; \
-    mvn -B -q --strict-checksums -Dmaven.repo.local=/m2 dependency:go-offline dependency:copy-dependencies \
-        -DincludeScope=runtime -DoutputDirectory=/src/target/lib
+    for attempt in 1 2 3; do \
+        if mvn -B --no-transfer-progress --strict-checksums -Dmaven.repo.local=/m2 \
+            -Daether.connector.requestTimeout=120000 \
+            -Daether.connector.http.retryHandler.count=5 \
+            "${DEPENDENCY_PLUGIN}:go-offline" "${DEPENDENCY_PLUGIN}:copy-dependencies" \
+            -DincludeScope=runtime -DoutputDirectory=/src/target/lib; then \
+            break; \
+        fi; \
+        if [ "${attempt}" -eq 3 ]; then echo "Maven dependency resolution failed 3 times" >&2; exit 1; fi; \
+        echo "Maven dependency resolution failed (attempt ${attempt}), retrying in 30 s" >&2; \
+        sleep 30; \
+    done
 COPY adapters/tahu/src /src/src
 RUN set -eu; \
     mvn -B -q -o --strict-checksums -Dmaven.repo.local=/m2 package; \
