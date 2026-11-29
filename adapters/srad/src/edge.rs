@@ -9,9 +9,13 @@
 //! Device births: srad births every enabled device from its own task when the
 //! node births, so their order (and seq) is not the fixture's. The adapter
 //! enables the devices one by one after NBIRTH, which gives the fixture order
-//! at start-up. A rebirth (NCMD or NodeHandle::rebirth) births all devices at
-//! once, in an order srad does not define: rebirthCommand and the rebirth call
-//! are therefore not declared.
+//! at start-up. A rebirth (NCMD, which srad answers itself since 0.6.0, or
+//! NodeHandle::rebirth) births all devices at once, in an order srad does not
+//! define, which the contract allows.
+//!
+//! With `--primary-host`, srad (0.6.0 and later) defers the births until the
+//! host's STATE is online, and on an offline STATE publishes NDEATH and
+//! connects anew (new bdSeq).
 
 use std::collections::HashMap;
 use std::sync::atomic::Ordering;
@@ -21,7 +25,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use rumqttc::v5::MqttOptions;
 use serde_json::{json, Map, Value};
-use srad::client_rumqtt as rumqtt;
+use srad_client_rumqtt as rumqtt;
 use srad::eon::{
     BirthInitializer, DeviceHandle, DeviceMetricManager, EoNBuilder, MessageMetrics, MetricManager, MetricPublisher,
     NodeHandle, NodeMetricManager, PublishMetric,
@@ -37,7 +41,7 @@ use crate::tap::{Published, TapClient, TapEventLoop, Taps};
 use crate::values::{self, Tok};
 use crate::{mark_ready, RoleFlags};
 
-pub const CALLS: [&str; 3] = ["publish-data", "device-death", "device-birth"];
+pub const CALLS: [&str; 4] = ["publish-data", "device-death", "device-birth", "rebirth"];
 
 struct Shared {
     fx: Fixture,
@@ -211,6 +215,7 @@ pub struct EdgeFlags {
     pub fixture: Fixture,
     pub group: String,
     pub edge_node: String,
+    pub primary_host: Option<String>,
 }
 
 pub async fn run(f: EdgeFlags) -> i32 {
@@ -220,7 +225,7 @@ pub async fn run(f: EdgeFlags) -> i32 {
         .client_id
         .clone()
         .unwrap_or_else(|| format!("sparkplugb-interop-{ADAPTER}-edge-{group}-{node_id}"));
-    let taps = Taps::new(true, None);
+    let taps = Taps::new(true, f.primary_host.clone(), None);
     let mut values = HashMap::new();
     for m in &f.fixture.node {
         values.insert((String::new(), m.name.clone()), m.value.clone());
@@ -254,6 +259,10 @@ pub async fn run(f: EdgeFlags) -> i32 {
     .with_node_id(node_id.clone())
     .with_rebirth_cmd_cooldown(Duration::ZERO)
     .with_metric_manager(NodeMgr(shared.clone()));
+    let builder = match &f.primary_host {
+        Some(h) => builder.with_primary_host_id(h.clone()),
+        None => builder,
+    };
     let (eon, node) = match builder.build() {
         Ok(x) => x,
         Err(e) => {
@@ -285,7 +294,9 @@ pub async fn run(f: EdgeFlags) -> i32 {
         diag("no CONNACK within the connect timeout");
         return 3;
     }
-    let Some(nbirth) = wait_published(&mut rx, "NBIRTH", None, Duration::from_secs(10)).await else {
+    // With a primary host, the NBIRTH waits for its STATE.
+    let birth_wait = Duration::from_secs(if f.primary_host.is_some() { 300 } else { 10 });
+    let Some(nbirth) = wait_published(&mut rx, "NBIRTH", None, birth_wait).await else {
         diag("srad published no NBIRTH");
         return 1;
     };
@@ -405,6 +416,37 @@ async fn call(
                 online.push(dev.clone());
             }
             Ok(json!({"published": [format!("{}/{dev}", if death { "DDEATH" } else { "DBIRTH" })]}))
+        }
+        "rebirth" => {
+            let mut pending: Vec<String> = s.online.lock().unwrap().iter().map(|d| format!("DBIRTH/{d}")).collect();
+            pending.push("NBIRTH".into());
+            let mut rx = s.taps.published.subscribe();
+            node.rebirth();
+            let mut published = Vec::new();
+            let done = tokio::time::timeout(Duration::from_secs(10), async {
+                while !pending.is_empty() {
+                    match rx.recv().await {
+                        Ok(p) => {
+                            let k = match &p.device {
+                                Some(d) => format!("{}/{d}", p.kind),
+                                None => p.kind.clone(),
+                            };
+                            if let Some(i) = pending.iter().position(|x| *x == k) {
+                                published.push(pending.remove(i));
+                            }
+                        }
+                        Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                        Err(_) => return false,
+                    }
+                }
+                true
+            })
+            .await
+            .unwrap_or(false);
+            if !done {
+                return Err(CallError("timeout", format!("srad published no {}", pending.join(", "))));
+            }
+            Ok(json!({"published": published}))
         }
         _ => Err(CallError("unsupported", format!("{op} is not offered by this role"))),
     }

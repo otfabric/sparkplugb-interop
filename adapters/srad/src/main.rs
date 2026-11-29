@@ -21,10 +21,9 @@ use crate::out::{diag, ADAPTER};
 
 const EXIT_USAGE: i32 = 2;
 const EXIT_FIXTURE: i32 = 4;
-const EXIT_UNSUPPORTED: i32 = 5;
 const DEFAULT_READY: &str = "/run/sparkplugb-interop/ready";
 const DEFAULT_SOCKET: &str = "/run/sparkplugb-interop/control.sock";
-const UPSTREAM_VERSION: &str = "0.5.0";
+const UPSTREAM_VERSION: &str = "0.7.0";
 
 fn adapter_version() -> String {
     std::env::var("SPARKPLUGB_INTEROP_ADAPTER_VERSION").unwrap_or_else(|_| "dev".into())
@@ -163,7 +162,7 @@ fn capabilities() -> Value {
                      "independentEngine": true},
         "roles": {
             "edge": {"supported": true, "fixtures": ["baseline", "scalars"], "calls": edge::CALLS,
-                     "features": {"aliases": true, "rebirthCommand": false, "writes": true, "primaryHost": false,
+                     "features": {"aliases": true, "rebirthCommand": true, "writes": true, "primaryHost": true,
                                   "gracefulDeath": true}},
             "host": {"supported": true, "datatypes": fixture::DATATYPES, "calls": host::CALLS,
                      "features": {"aliasResolution": true, "seqCheck": true, "gracefulOffline": true}},
@@ -254,10 +253,6 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
                 ("primary-host", Kind::Id),
             ]);
             let f = parse_flags(args, &spec, &["broker"])?;
-            if f.contains_key("primary-host") {
-                diag("--primary-host is not supported: srad's EoN births on connect and does not follow a primary host's STATE");
-                return Ok(EXIT_UNSUPPORTED);
-            }
             let fx = match fixture::load(f.get("fixture").map_or("baseline", String::as_str)) {
                 Ok(fx) => fx,
                 Err(e) => {
@@ -269,6 +264,7 @@ fn run(cmd: &str, args: &[String]) -> Result<i32, String> {
                 role: RoleFlags::from(&f),
                 group: f.get("group").cloned().unwrap_or_else(|| fx.group.clone()),
                 edge_node: f.get("edge-node").cloned().unwrap_or_else(|| fx.edge_node.clone()),
+                primary_host: f.get("primary-host").cloned(),
                 fixture: fx,
             };
             Ok(runtime().block_on(edge::run(flags)))

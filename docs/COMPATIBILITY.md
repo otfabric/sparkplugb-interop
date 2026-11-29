@@ -18,7 +18,7 @@ below, and the steps it explains count as known bugs instead of failures.
 | `tahu` | [Eclipse Tahu](https://github.com/eclipse-tahu/tahu) | 1.0.21 | Maven Central `org.eclipse.tahu:tahu-core`, `tahu-edge`, `tahu-host` 1.0.21, SHA-256 of every jar in `adapters/tahu/dependencies.sha256` | independent, Java |
 | `pysparkplug` | [pysparkplug](https://github.com/matteosox/pysparkplug) | 0.6.1 | PyPI, hashed in `adapters/pysparkplug/requirements.txt` | independent, Python |
 | `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) | 1.6.0 | NuGet `[1.6.0]`, content hashes in `adapters/sparkplugnet/adapter/packages.lock.json` | independent, C# |
-| `srad` | [srad](https://github.com/dpazj/srad) | 0.5.0 | crates.io, checksums in `adapters/srad/Cargo.lock` | independent, Rust |
+| `srad` | [srad](https://github.com/dpazj/srad) | 0.7.0 | crates.io, checksums in `adapters/srad/Cargo.lock` | independent, Rust |
 | `tahu-js` | [Eclipse Tahu sparkplug-client](https://github.com/eclipse-tahu/tahu/tree/master/javascript) | 3.2.4 | npm, integrity hashes in `adapters/tahu-js/package-lock.json` | independent, JavaScript |
 | `sparkplughost` | [EvergenEnergy/sparkplughost](https://github.com/EvergenEnergy/sparkplughost) | v0.4.0 | Go module, checksum in `adapters/sparkplughost/go.sum`, vendored | independent, Go |
 
@@ -63,26 +63,23 @@ fails because of a listed bug counts as a known bug.
 | Host ↓ / Edge → | tahu | pysparkplug | sparkplugnet | srad | tahu-js |
 |-----------------|:----:|:-----------:|:------------:|:----:|:-------:|
 | **tahu** | pass | pass ² ³ | pass ⁷ | pass ⁷ | pass ⁶ |
-| **pysparkplug** | pass ¹ | pass ² | pass ¹ | pass ³ | pass ¹ |
+| **pysparkplug** | pass ¹ | pass ² | pass ¹ | pass ¹ ³ | pass ¹ |
 | **sparkplugnet** | pass | pass ² ⁴ ⁵ | pass | pass ³ | pass ⁴ |
-| **srad** | pass ⁸ | pass ² ³ | pass | pass | pass ⁶ ⁸ |
+| **srad** | pass | pass ² ³ | pass | pass | pass ⁶ |
 | **sparkplughost** | pass | pass ² | pass | pass | pass |
 
 "pass" is no failure; the footnotes are the known bugs of the pairing. On
 NanoMQ and HiveMQ CE, the pysparkplug, srad and sparkplughost hosts also
 have the intermittent
-[reordering](#messages-of-one-edge-node-arrive-out-of-order) finding, and
-srad edges on NanoMQ the
-[late will](#nanomq-publishes-the-will-after-an-mqtt-5-disconnect).
+[reordering](#messages-of-one-edge-node-arrive-out-of-order) finding.
 
 ¹ The pysparkplug host decodes [width-sized Int8 and Int16 only](#int8-and-int16-are-encoded-two-ways), a specification ambiguity (scalars).
 ² The pysparkplug edge [puts bdSeq + 1 in its NDEATH](#pysparkplug-ndeath-carries-the-next-bdseq).
-³ [Metrics without a datatype](#metrics-without-a-datatype) in the commands of srad and Tahu and in srad's NDEATH, which pysparkplug and SparkplugNet cannot decode.
+³ [Metrics without a datatype](#metrics-without-a-datatype) in the commands of srad and Tahu and in srad's NDEATH, which pysparkplug and SparkplugNet cannot decode (SparkplugNet: [SparkplugNet#136](https://github.com/SeppPenner/SparkplugNet/issues/136)).
 ⁴ The SparkplugNet host [writes datatype 0 into its commands](#sparkplugnet-commands-carry-datatype-0), which the pysparkplug and tahu-js edges cannot decode.
 ⁵ The pysparkplug edge [sends names with aliases in data](#pysparkplug-data-carries-names-and-aliases), which the SparkplugNet host drops.
 ⁶ tahu-js [cannot decode commands without a datatype](#metrics-without-a-datatype) (from srad and Tahu).
 ⁷ The Tahu host [rejects a DBIRTH that reuses aliases](#tahu-host-rejects-a-dbirth-that-reuses-aliases).
-⁸ Tahu and tahu-js [encode UInt32 in `long_value`](#tahu-encodes-uint32-in-long_value) (scalars).
 
 Verified with the pins above on 2026-11-01 by [CI run 41297617473](https://github.com/otfabric/sparkplugb-interop/actions/runs/41297617473),
 commit 5396496, six adapters on each broker (59 pairings per broker, all three
@@ -115,8 +112,8 @@ differences between stacks, not bugs.
 Specification ambiguity: negative Int8/Int16 encoding. Sparkplug B defines
 Metric.int_value as protobuf uint32 but does not explicitly prescribe whether
 negative Int8 and Int16 values must be sign-extended to 32 bits or represented
-using their native bit width. Eclipse Tahu and SparkplugNet use sign-extension,
-whereas pysparkplug and srad use width-sized representations. Both encodings
+using their native bit width. Eclipse Tahu, SparkplugNet and srad (since 0.6.0)
+use sign-extension, whereas pysparkplug uses width-sized representations. Both encodings
 preserve the original two's-complement bit pattern, but implementations differ
 in decoding behavior, resulting in interoperability failures. OT Fabric follows
 the Eclipse Tahu convention when encoding and accepts both representations when
@@ -133,7 +130,7 @@ same.
 | sparkplug-payload 1.0.3, in sparkplug-client (tahu-js) 3.2.4 | sign-extended | sign-extended only: a width-sized Int8 of -8 reads as 248 |
 | SparkplugNet 1.6.0 | sign-extended | both (1.4.1 read sign-extended only and dropped the payload on a width-sized value) |
 | pysparkplug 0.6.1 | width-sized | width-sized only: a sign-extended value raises `OverflowError` and the whole payload is dropped |
-| srad 0.5.0 | width-sized | both: truncates to the width |
+| srad 0.7.0 | sign-extended (0.5.0 and earlier: width-sized) | both: truncates to the width |
 | sparkplughost v0.4.0 | not applicable | no decoding: it hands the host the protobuf metric |
 
 The tahu-js and sparkplughost adapters report the low bits of the value
@@ -142,8 +139,8 @@ forms in the self-test; that is the adapter, not the library.
 
 The scalars fixture has negative Int8 and Int16 values, down to the minimum of
 each. The fixture says the value and each edge encodes it the way its stack
-does, so every host meets both forms: from pysparkplug and srad width-sized,
-from the others sign-extended. The known differences reproduce only because
+does, so every host meets both forms: from pysparkplug width-sized, from the
+others sign-extended. The known differences reproduce only because
 the forms differ, so a change in either stack shows as a stale entry.
 
 Decoders that truncate also accept values that are neither form, such as `0x100`
@@ -170,7 +167,7 @@ of neither form. Each row is what the run gave:
 | Tahu 1.0.21 | the value | the value | the low bits: 0 |
 | SparkplugNet 1.6.0 | the value | the value | payload dropped |
 | pysparkplug 0.6.1 | payload dropped | the value | payload dropped |
-| srad 0.5.0 | the value | the value | the low bits: 0 |
+| srad 0.7.0 | the value | the value | the low bits: 0 |
 
 Tahu and SparkplugNet behave the same in DataSet cells, template parameters and
 members, and in properties. pysparkplug and srad get
@@ -219,8 +216,9 @@ omits it.
 The specification gives UInt32 the protobuf type `uint32`, that is
 `int_value`. Eclipse Tahu 1.0.21 (`setLongValue`) and sparkplug-payload
 (tahu-js) 3.2.4 write it to `long_value`; both read either field. srad 0.5.0
-rejects the metric ("Value variant type was invalid"); SparkplugNet 1.4.1
-read `int_value` only and got 0, 1.5.0 reads both. pysparkplug and sparkplughost read both.
+rejected the metric ("Value variant type was invalid"), 0.6.0 reads either
+field; SparkplugNet 1.4.1 read `int_value` only and got 0, 1.5.0 reads both.
+pysparkplug and sparkplughost read both, so every host of the matrix now does.
 
 ### Tahu host rejects a DBIRTH that reuses aliases
 
@@ -239,7 +237,7 @@ those DDEATHs.
 ### Metrics without a datatype
 
 The specification requires the datatype in NBIRTH and DBIRTH and says it
-SHOULD NOT be in NDATA, DDATA, NCMD and DCMD. srad 0.5.0 follows that,
+SHOULD NOT be in NDATA, DDATA, NCMD and DCMD. srad 0.7.0 follows that,
 also for the `bdSeq` metric of NDEATH and its will. Stacks that cannot decode
 a metric without a datatype:
 
@@ -249,7 +247,10 @@ Tahu 1.0.21 sends its commands without datatypes too.
   host, drops such an NDEATH, so the node stays online;
 - tahu-js 3.2.4 decodes the value as `null` and applies no command;
 - SparkplugNet 1.6.0, as a host, drops such an NDEATH (`PayloadConverter` throws
-  on datatype Unknown), as 1.4.1 did.
+  on datatype Unknown), as 1.4.1 did: it resolves omitted datatypes for data
+  and commands but not for NDEATH. Reported in
+  [SparkplugNet#136](https://github.com/SeppPenner/SparkplugNet/issues/136),
+  proposed fix [#137](https://github.com/SeppPenner/SparkplugNet/pull/137).
 
 ### Commands carry no seq
 
@@ -338,14 +339,26 @@ no birth yet. Mosquitto and EMQX kept the order in every
 run. The self-test compares messages as a set ordered by `seq`, and lists
 the hosts' behaviour as an intermittent known bug on the two brokers.
 
-### NanoMQ publishes the will after an MQTT 5 DISCONNECT
+### srad publishes NDEATH and its will on a clean stop
+
+Since 0.6.0, srad's edge stops with `Client::disconnect_with_will`: it
+publishes NDEATH and then closes the connection without an MQTT DISCONNECT,
+so that the broker publishes the will too. That stands in for MQTT 5's
+Disconnect with Will Message (reason code 0x04), which rumqttc cannot send.
+A host gets two NDEATHs with the `bdSeq` of the birth; the second changes
+nothing. The self-test accepts further NDEATHs after a clean stop when they
+carry that `bdSeq`.
+
+### NanoMQ published the will after an MQTT 5 DISCONNECT
 
 srad's MQTT client (rumqttc) speaks MQTT 5 only. NanoMQ 0.25.7 publishes the
 will of an MQTT 5 client after a DISCONNECT with reason code 0 (normal
-disconnection), which MQTT 5 forbids, in some runs. The late NDEATH carries
-the `bdSeq` of the previous session; a host that checks it ignores it, a
-host that does not takes the restarted node offline. HiveMQ CE, EMQX and
-Mosquitto publish no will after a normal disconnect.
+disconnection), which MQTT 5 forbids, in some runs. With srad 0.5.0, which
+disconnected normally on a clean stop, a late NDEATH with the `bdSeq` of the
+previous session could take the restarted node offline. srad 0.6.0 and later
+send no DISCONNECT on a clean stop, so the case no longer arises in the
+matrix. HiveMQ CE, EMQX and Mosquitto publish no will after a normal
+disconnect.
 
 ### Adapter limits
 
@@ -358,7 +371,9 @@ Mosquitto publish no will after a normal disconnect.
 - sparkplughost has no edge, and connects with its host ID as the MQTT client
   identifier, so `--client-id` must equal `--host-id`.
 - srad's edge publishes its devices' births in an order it does not
-  guarantee across a rebirth, so it declares no `rebirthCommand`.
+  guarantee across a rebirth, which the contract allows. Since srad 0.6.0
+  the edge answers a rebirth command itself and follows a primary host
+  (`rebirthCommand`, the `rebirth` call and `primaryHost`).
 - pysparkplug publishes data by name (`aliases` false).
 
 ## Platforms

@@ -14,7 +14,7 @@ third-party stacks never have to be integrated into the library under test.
 | `tahu` | [Eclipse Tahu](https://github.com/eclipse-tahu/tahu) 1.0.21 | Java | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-tahu` |
 | `pysparkplug` | [pysparkplug](https://github.com/matteosox/pysparkplug) 0.6.1 | Python | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-pysparkplug` |
 | `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) 1.6.0 | C# | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-sparkplugnet` |
-| `srad` | [srad](https://github.com/dpazj/srad) 0.5.0 | Rust | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-srad` |
+| `srad` | [srad](https://github.com/dpazj/srad) 0.7.0 | Rust | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-srad` |
 | `tahu-js` | [Eclipse Tahu sparkplug-client](https://github.com/eclipse-tahu/tahu/tree/master/javascript) 3.2.4 | JavaScript | yes | no | `ghcr.io/otfabric/sparkplugb-interop-tahu-js` |
 | `sparkplughost` | [EvergenEnergy/sparkplughost](https://github.com/EvergenEnergy/sparkplughost) v0.4.0 | Go | no | yes | `ghcr.io/otfabric/sparkplugb-interop-sparkplughost` |
 

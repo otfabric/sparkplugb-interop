@@ -13,10 +13,11 @@ name = "sparkplugb-interop"
 path = "src/main.rs"
 
 [dependencies]
-# The upstream under test. Its rumqtt client pins rumqttc 0.24, whose
-# MqttOptions the adapter builds.
-srad = "=0.5.0"
-rumqttc = "=0.24.0"
+# The upstream under test and its rumqtt client (a separate crate since
+# srad 0.7.0), which pins rumqttc 0.25, whose MqttOptions the adapter builds.
+srad = "=0.7.0"
+srad-client-rumqtt = "=0.5.0"
+rumqttc = "=0.25.1"
 async-trait = "0.1"
 log = "0.4"
 serde_json = { version = "1", features = ["preserve_order"] }
