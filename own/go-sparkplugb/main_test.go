@@ -396,3 +396,38 @@ func TestHostRebirthRequested(t *testing.T) {
 		}
 	})
 }
+
+// TestHostDataBdSeqDatatype: a bdSeq metric in NDATA without a datatype, as
+// SparkplugNet adds to every message, takes the datatype of the NBIRTH's bdSeq,
+// so the message event has a datatype and a value.
+func TestHostDataBdSeqDatatype(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		events := captureEvents(t)
+		tr := &fakeTransport{}
+		h, err := newHostRole(tr, flags{"host-id": "h1", "broker": "tcp://broker:1883"}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := h.app.Connect(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		tr.deliver(t, "spBv1.0/g/NBIRTH/n", payload.NewPayload(0, payload.BdSeqMetric(3)))
+		name, v := "bdSeq", uint64(3)
+		bare := &pb.Payload_Metric{Name: &name, Value: &pb.Payload_Metric_LongValue{LongValue: v}}
+		tr.deliver(t, "spBv1.0/g/NDATA/n", payload.NewPayload(1, bare))
+		synctest.Wait()
+		if err := h.app.Close(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		var got []any
+		for _, e := range events("message") {
+			if e["type"] == "NDATA" {
+				got = e["metrics"].([]any)
+			}
+		}
+		want := []any{map[string]any{"name": "bdSeq", "datatype": "Int64", "value": float64(3)}}
+		if !reflect.DeepEqual(got, want) {
+			t.Errorf("NDATA metrics %v, want %v", got, want)
+		}
+	})
+}

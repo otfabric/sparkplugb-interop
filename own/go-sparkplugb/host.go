@@ -24,6 +24,7 @@ type hostRole struct {
 
 	mu      sync.Mutex
 	members map[string]string // template definition + "\x00" + member -> datatype, from births
+	bdSeqs  map[string]uint32 // group + "/" + edge node -> datatype of the bdSeq metric of its NBIRTH
 }
 
 func runHost(f flags) int {
@@ -83,7 +84,7 @@ func runHost(f flags) int {
 // requests on its own as rebirth-requested events.
 func newHostRole(inner mqtt.Transport, f flags, onLost func(error)) (*hostRole, error) {
 	hostID := f.str("host-id", "")
-	h := &hostRole{members: map[string]string{}}
+	h := &hostRole{members: map[string]string{}, bdSeqs: map[string]uint32{}}
 	tr := &tap{inner: inner, onPublish: h.published, onLost: onLost}
 	app, err := host.New(tr, host.Config{
 		HostID:        hostID,
@@ -178,17 +179,25 @@ func (h *hostRole) message(typ, group, node, device string, metrics []*pb.Payloa
 	for _, m := range metrics {
 		if typ == "NBIRTH" && m.GetName() == "bdSeq" {
 			bdSeq = m.GetLongValue()
+			if m.Datatype != nil {
+				h.bdSeqs[group+"/"+node] = m.GetDatatype()
+			}
 			continue
 		}
 		name := m.GetName()
 		if name == "" && m.Alias != nil {
 			name = aliases[m.GetAlias()]
 		}
-		if m.Datatype == nil && known[name] != nil && known[name].Datatype != nil {
-			c := cloneMetric(m)
-			d := known[name].GetDatatype()
-			c.Datatype = &d
-			m = c
+		// A data metric without a datatype takes the one of its birth. The
+		// library keeps the NBIRTH's bdSeq out of the node's metrics, so a bdSeq
+		// in data (SparkplugNet adds it to every message) takes the datatype of
+		// that bdSeq.
+		if m.Datatype == nil {
+			if known[name] != nil && known[name].Datatype != nil {
+				m = withDatatypeOf(m, known[name].GetDatatype())
+			} else if d, ok := h.bdSeqs[group+"/"+node]; ok && name == "bdSeq" && device == "" {
+				m = withDatatypeOf(m, d)
+			}
 		}
 		if birth {
 			if t := m.GetTemplateValue(); t.GetIsDefinition() {
@@ -220,6 +229,12 @@ func (h *hostRole) message(typ, group, node, device string, metrics []*pb.Payloa
 	}
 	emit("message", field{"type", typ}, field{"group", group}, field{"edgeNode", node}, field{"device", dev},
 		field{"seq", seq}, field{"bdSeq", bdSeq}, field{"metrics", docs})
+}
+
+func withDatatypeOf(m *pb.Payload_Metric, d uint32) *pb.Payload_Metric {
+	c := cloneMetric(m)
+	c.Datatype = &d
+	return c
 }
 
 func (h *hostRole) nodeBirth(g, n string, ms []*pb.Payload_Metric) { h.message("NBIRTH", g, n, "", ms) }
