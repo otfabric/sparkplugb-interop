@@ -17,16 +17,16 @@ below, and the steps it explains count as known bugs instead of failures.
 |---------|----------|--------|-----|--------|
 | `tahu` | [Eclipse Tahu](https://github.com/eclipse-tahu/tahu) | 1.0.21 | Maven Central `org.eclipse.tahu:tahu-core`, `tahu-edge`, `tahu-host` 1.0.21, SHA-256 of every jar in `adapters/tahu/dependencies.sha256` | independent, Java |
 | `pysparkplug` | [pysparkplug](https://github.com/matteosox/pysparkplug) | 0.6.1 | PyPI, hashed in `adapters/pysparkplug/requirements.txt` | independent, Python |
-| `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) | 1.4.1 | NuGet `[1.4.1]`, content hashes in `adapters/sparkplugnet/adapter/packages.lock.json` | independent, C# |
+| `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) | 1.6.0 | NuGet `[1.6.0]`, content hashes in `adapters/sparkplugnet/adapter/packages.lock.json` | independent, C# |
 | `srad` | [srad](https://github.com/dpazj/srad) | 0.5.0 | crates.io, checksums in `adapters/srad/Cargo.lock` | independent, Rust |
 | `tahu-js` | [Eclipse Tahu sparkplug-client](https://github.com/eclipse-tahu/tahu/tree/master/javascript) | 3.2.4 | npm, integrity hashes in `adapters/tahu-js/package-lock.json` | independent, JavaScript |
 | `sparkplughost` | [EvergenEnergy/sparkplughost](https://github.com/EvergenEnergy/sparkplughost) | v0.4.0 | Go module, checksum in `adapters/sparkplughost/go.sum`, vendored | independent, Go |
 
 | Broker | Pinned | Image |
 |--------|--------|-------|
-| Eclipse Mosquitto | 2.1.2 | `eclipse-mosquitto:2.1.2-alpine`, by digest |
+| Eclipse Mosquitto | 2.1.4 | `eclipse-mosquitto:2.1.4-alpine`, by digest |
 | HiveMQ Community Edition | 2026.5 | `hivemq/hivemq-ce:2026.5`, by digest |
-| EMQX | 6.3.2 | `emqx/emqx:6.3.2`, by digest |
+| EMQX | 6.3.3 | `emqx/emqx:6.3.3`, by digest |
 | NanoMQ | 0.25.7 | `emqx/nanomq:0.25.7`, by digest |
 
 The base images are pinned by multi-arch index digest. Every pin is in
@@ -62,11 +62,11 @@ fails because of a listed bug counts as a known bug.
 
 | Host ↓ / Edge → | tahu | pysparkplug | sparkplugnet | srad | tahu-js |
 |-----------------|:----:|:-----------:|:------------:|:----:|:-------:|
-| **tahu** | pass | pass ² ³ | pass ⁵ | pass ⁷ | pass ⁶ |
-| **pysparkplug** | pass ¹ | pass ² | pass ¹ ⁵ | pass ³ | pass ¹ |
-| **sparkplugnet** | pass ⁴ ⁸ | pass ² ⁴ | pass ⁴ ⁵ | pass ³ ⁴ | pass ⁴ ⁸ |
-| **srad** | pass ⁸ | pass ² ³ | pass ⁵ | pass | pass ⁶ ⁸ |
-| **sparkplughost** | pass | pass ² | pass ⁵ | pass | pass |
+| **tahu** | pass | pass ² ³ | pass ⁷ | pass ⁷ | pass ⁶ |
+| **pysparkplug** | pass ¹ | pass ² | pass ¹ | pass ³ | pass ¹ |
+| **sparkplugnet** | pass | pass ² ⁴ ⁵ | pass | pass ³ | pass ⁴ |
+| **srad** | pass ⁸ | pass ² ³ | pass | pass | pass ⁶ ⁸ |
+| **sparkplughost** | pass | pass ² | pass | pass | pass |
 
 "pass" is no failure; the footnotes are the known bugs of the pairing. On
 NanoMQ and HiveMQ CE, the pysparkplug, srad and sparkplughost hosts also
@@ -78,8 +78,8 @@ srad edges on NanoMQ the
 ¹ The pysparkplug host decodes [width-sized Int8 and Int16 only](#int8-and-int16-are-encoded-two-ways), a specification ambiguity (scalars).
 ² The pysparkplug edge [puts bdSeq + 1 in its NDEATH](#pysparkplug-ndeath-carries-the-next-bdseq).
 ³ [Metrics without a datatype](#metrics-without-a-datatype) in the commands of srad and Tahu and in srad's NDEATH, which pysparkplug and SparkplugNet cannot decode.
-⁴ The SparkplugNet host [keeps dead nodes and devices online](#sparkplugnet-host-keeps-dead-nodes-online), decodes [sign-extended Int8 and Int16 only](#int8-and-int16-are-encoded-two-ways), a specification ambiguity, and [sets `seq` in commands](#commands-carry-no-seq).
-⁵ The SparkplugNet edge [drops device writes](#sparkplugnet-edge-drops-device-writes).
+⁴ The SparkplugNet host [writes datatype 0 into its commands](#sparkplugnet-commands-carry-datatype-0), which the pysparkplug and tahu-js edges cannot decode.
+⁵ The pysparkplug edge [sends names with aliases in data](#pysparkplug-data-carries-names-and-aliases), which the SparkplugNet host drops.
 ⁶ tahu-js [cannot decode commands without a datatype](#metrics-without-a-datatype) (from srad and Tahu).
 ⁷ The Tahu host [rejects a DBIRTH that reuses aliases](#tahu-host-rejects-a-dbirth-that-reuses-aliases).
 ⁸ Tahu and tahu-js [encode UInt32 in `long_value`](#tahu-encodes-uint32-in-long_value) (scalars).
@@ -131,7 +131,7 @@ same.
 |-------|---------|---------|
 | Eclipse Tahu 1.0.21 (Java) | sign-extended | both: truncates to the width |
 | sparkplug-payload 1.0.3, in sparkplug-client (tahu-js) 3.2.4 | sign-extended | sign-extended only: a width-sized Int8 of -8 reads as 248 |
-| SparkplugNet 1.4.1 | sign-extended | sign-extended only: a width-sized value raises `OverflowException` and the whole payload is dropped |
+| SparkplugNet 1.6.0 | sign-extended | both (1.4.1 read sign-extended only and dropped the payload on a width-sized value) |
 | pysparkplug 0.6.1 | width-sized | width-sized only: a sign-extended value raises `OverflowError` and the whole payload is dropped |
 | srad 0.5.0 | width-sized | both: truncates to the width |
 | sparkplughost v0.4.0 | not applicable | no decoding: it hands the host the protobuf metric |
@@ -168,12 +168,12 @@ of neither form. Each row is what the run gave:
 | Host | Sign-extended | Width-sized | Neither form, such as `0x100` for an Int8 |
 |------|---------------|-------------|--------------------------------------------|
 | Tahu 1.0.21 | the value | the value | the low bits: 0 |
-| SparkplugNet 1.4.1 | the value | payload dropped | payload dropped |
+| SparkplugNet 1.6.0 | the value | the value | payload dropped |
 | pysparkplug 0.6.1 | payload dropped | the value | payload dropped |
 | srad 0.5.0 | the value | the value | the low bits: 0 |
 
 Tahu and SparkplugNet behave the same in DataSet cells, template parameters and
-members; properties do not reach the SparkplugNet host. pysparkplug and srad get
+members, and in properties. pysparkplug and srad get
 metric vectors only. sparkplughost is left out of the table, because the values
 are the adapter's reading.
 
@@ -184,19 +184,17 @@ or Int16 DataSet cell or template parameter its decoder throws, because
 `getDataSetValue` and `getTemplateParamValue` have no case for them. The adapter
 has no host, so this is not in the matrix.
 
-SparkplugNet 1.4.1 reads a UInt32 DataSet cell, property or parameter from
-`long_value` only. No edge here sends one in `int_value`, where Sparkplug puts it,
-so the matrix does not show it; a consumer that encodes to the specification
-reads 0 on that host.
+SparkplugNet 1.4.1 read a UInt32 metric, DataSet cell, property or parameter
+from one field only; 1.5.0 reads `int_value` and `long_value`. Reported in
+[SparkplugNet#129](https://github.com/SeppPenner/SparkplugNet/issues/129),
+fixed by [#134](https://github.com/SeppPenner/SparkplugNet/pull/134).
 
-Reported in [SparkplugNet#129](https://github.com/SeppPenner/SparkplugNet/issues/129), proposed fix [#134](https://github.com/SeppPenner/SparkplugNet/pull/134).
+### SparkplugNet host dropped properties
 
-### SparkplugNet host drops properties
-
-SparkplugNet 1.4.1 copies no `properties` in
-`PayloadConverter.ConvertVersionBMetric`: a host gets the metric without them.
-
-Reported in [SparkplugNet#127](https://github.com/SeppPenner/SparkplugNet/issues/127), proposed fix [#132](https://github.com/SeppPenner/SparkplugNet/pull/132).
+SparkplugNet 1.4.1 copied no `properties` in
+`PayloadConverter.ConvertVersionBMetric`. Reported in
+[SparkplugNet#127](https://github.com/SeppPenner/SparkplugNet/issues/127),
+fixed by [#132](https://github.com/SeppPenner/SparkplugNet/pull/132) in 1.5.0.
 
 ### Tahu host leaves out a Template addressed by alias
 
@@ -207,14 +205,14 @@ edge omits them. The metric is left out of the decoded payload, with a warning.
 
 Reported in [tahu#465](https://github.com/eclipse-tahu/tahu/issues/465), proposed fix [#466](https://github.com/eclipse-tahu/tahu/pull/466). It shows between real stacks too: a Tahu edge against a Tahu host on the `composite` fixture.
 
-### SparkplugNet sends an empty template_ref
+### SparkplugNet sent an empty template_ref
 
-The SparkplugNet 1.4.1 `Template` defaults `TemplateRef` to the empty string and
-sends it on a definition too, which `[tck-id-payloads-template-definition-ref]`
-says omits it. Hosts in this repository report an empty `version` or
-`templateRef` as absent, because Tahu's decoder gives both as empty strings.
-
-Reported in [SparkplugNet#128](https://github.com/SeppPenner/SparkplugNet/issues/128), proposed fix [#133](https://github.com/SeppPenner/SparkplugNet/pull/133).
+SparkplugNet 1.4.1 sent `template_ref` as the empty string on a definition,
+which `[tck-id-payloads-template-definition-ref]` says omits it. Hosts in this
+repository report an empty `version` or `templateRef` as absent, because Tahu's
+decoder gives both as empty strings. Reported in
+[SparkplugNet#128](https://github.com/SeppPenner/SparkplugNet/issues/128); 1.5.0
+omits it.
 
 ### Tahu encodes UInt32 in long_value
 
@@ -222,7 +220,7 @@ The specification gives UInt32 the protobuf type `uint32`, that is
 `int_value`. Eclipse Tahu 1.0.21 (`setLongValue`) and sparkplug-payload
 (tahu-js) 3.2.4 write it to `long_value`; both read either field. srad 0.5.0
 rejects the metric ("Value variant type was invalid"); SparkplugNet 1.4.1
-reads `int_value` only and gets 0. pysparkplug and sparkplughost read both.
+read `int_value` only and got 0, 1.5.0 reads both. pysparkplug and sparkplughost read both.
 
 ### Tahu host rejects a DBIRTH that reuses aliases
 
@@ -250,13 +248,32 @@ Tahu 1.0.21 sends its commands without datatypes too.
 - pysparkplug 0.6.1, as an edge, fails on such an NCMD and disconnects; as a
   host, drops such an NDEATH, so the node stays online;
 - tahu-js 3.2.4 decodes the value as `null` and applies no command;
-- SparkplugNet 1.4.1, as a host, drops such an NDEATH.
+- SparkplugNet 1.6.0, as a host, drops such an NDEATH (`PayloadConverter` throws
+  on datatype Unknown), as 1.4.1 did.
 
 ### Commands carry no seq
 
 `[tck-id-payloads-ncmd-seq]` and `[tck-id-payloads-dcmd-seq]`: NCMD and DCMD
-MUST NOT include a sequence number. The SparkplugNet 1.4.1 application sets
-one; pysparkplug 0.6.1, as an edge, raises `TypeError` on it.
+MUST NOT include a sequence number. The SparkplugNet 1.4.1 application set
+one, on which the pysparkplug 0.6.1 edge raises `TypeError`; 1.6.0 sets none.
+
+### SparkplugNet commands carry datatype 0
+
+The SparkplugNet 1.6.0 application writes `datatype` 0 (Unknown) into every
+metric of NCMD and DCMD, and adds a `bdSeq` metric
+(`AddSessionNumberToCommandMessages`, on by default). The pysparkplug 0.6.1
+edge raises `NotImplementedError` on the datatype and disconnects; the tahu-js
+3.2.4 edge decodes the value as `null` and applies no command, a rebirth
+request included. Both are listed with
+[metrics without a datatype](#metrics-without-a-datatype).
+
+### pysparkplug data carries names and aliases
+
+`[tck-id-payloads-alias-data-cmd-requirement]`: NDATA, DDATA, NCMD and DCMD of
+an edge node that uses aliases carry the alias only. The pysparkplug 0.6.1 edge
+sends the name and the alias. SparkplugNet 1.6.0, as a host, drops every such
+metric ("has a name and an alias set"); the other hosts read the name. Tracked
+upstream in [pysparkplug#23](https://github.com/matteosox/pysparkplug/issues/23).
 
 ### Metric timestamps
 
@@ -271,25 +288,28 @@ pysparkplug 0.6.1 increments `bdSeq` right after publishing NBIRTH, so the
 NDEATH of `EdgeNode.disconnect()` carries `bdSeq + 1`. Hosts that check that
 the NDEATH matches the birth keep the node online.
 
-### SparkplugNet host keeps dead nodes online
+### SparkplugNet host kept dead nodes online
 
-SparkplugNet 1.4.1 updates its node and device states on NDEATH and DDEATH
-through a LINQ iterator that is never enumerated, so dead nodes and devices
-stay online. It also resolves no aliases (`aliasResolution` false) and
-tracks no `seq` (`seqCheck` false).
+SparkplugNet 1.4.1 updated its node and device states on NDEATH and DDEATH
+through a LINQ iterator that was never enumerated, so dead nodes and devices
+stayed online. Reported in
+[SparkplugNet#126](https://github.com/SeppPenner/SparkplugNet/issues/126);
+1.5.0 applies both and takes a node's devices offline with it. The host
+resolves no aliases (`aliasResolution` false) and tracks no `seq` (`seqCheck`
+false) in the adapter.
 
-Dead nodes: reported in [SparkplugNet#126](https://github.com/SeppPenner/SparkplugNet/issues/126), proposed fix [#130](https://github.com/SeppPenner/SparkplugNet/pull/130).
+### SparkplugNet edge dropped device writes
 
-### SparkplugNet edge drops device writes
-
-SparkplugNet 1.4.1 filters the metrics of a DCMD against the node's known
-metrics instead of the device's, and resolves no aliases in commands: a
-device write, or a write addressed by alias (srad sends them), is dropped.
-Its rebirth publishes NDEATH first and it does not act on
-`Node Control/Rebirth` itself (`rebirthCommand` false), and it subscribes to
-the Sparkplug 2.2 STATE topic, so `--primary-host` is not supported.
-
-Reported in [SparkplugNet#114](https://github.com/SeppPenner/SparkplugNet/issues/114), proposed fix [#131](https://github.com/SeppPenner/SparkplugNet/pull/131).
+SparkplugNet 1.4.1 filtered the metrics of a DCMD against the node's known
+metrics instead of the device's, and resolved no aliases in commands. Reported
+in [SparkplugNet#114](https://github.com/SeppPenner/SparkplugNet/issues/114);
+fixed in 1.5.0. 1.6.0 resolves a command against the addressed node or device,
+by name or by alias, and takes the datatype from the birth when the command has
+none; it hands such a metric over by alias, without its name, and the adapter
+looks the name up. The 1.6.0 edge also acts on `Node Control/Rebirth`
+(`rebirthCommand`) with an NBIRTH that keeps the `bdSeq`. It does not declare
+`primaryHost`: the adapter does not implement `--primary-host`, although the
+library can wait for the host's STATE (`WaitForPrimaryHost`).
 
 ### SparkplugNet sends an empty password
 

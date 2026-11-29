@@ -26,6 +26,25 @@ manual workflow and no releases (`own/go-sparkplugb/README.md`).
 
 ---
 
+## v0.4.2
+
+**Date:** 2026-11-29
+**Previous release:** v0.4.1
+
+### Changed
+
+- **`sparkplugnet` on SparkplugNet 1.6.0** (was 1.4.1; protobuf-net 3.4.40, Microsoft.Extensions 11.0.0). SparkplugNet 1.5.0 fixed the six findings of this adapter: dead nodes and devices go offline ([SparkplugNet#126](https://github.com/SeppPenner/SparkplugNet/issues/126)), device writes and alias-addressed writes are applied ([#114](https://github.com/SeppPenner/SparkplugNet/issues/114)), metric properties reach the host ([#127](https://github.com/SeppPenner/SparkplugNet/issues/127)), definitions carry no `template_ref` ([#128](https://github.com/SeppPenner/SparkplugNet/issues/128)), UInt32 is read from either field ([#129](https://github.com/SeppPenner/SparkplugNet/issues/129)), and Int8 and Int16 are read in both forms ([#125](https://github.com/SeppPenner/SparkplugNet/issues/125)); commands carry no `seq`. Their entries are gone from `tests/known-bugs.tsv`, and `sparkplugnet` is no longer a peer of the Tahu and tahu-js UInt32 entries.
+- **`sparkplugnet` edge declares `rebirthCommand`:** the 1.6.0 edge answers an NCMD `Node Control/Rebirth` with NBIRTH and every DBIRTH, keeping `bdSeq`. The adapter looks up a command metric that the library hands over by alias without its name (a write without a datatype, as srad sends).
+- Brokers: Eclipse Mosquitto 2.1.4 (was 2.1.2) and EMQX 6.3.3 (was 6.3.2). Base images: new digests of `debian:trixie-slim`, `eclipse-temurin:21.0.12.1_1-jre-noble`, `mcr.microsoft.com/dotnet/sdk:10.0` and `runtime:10.0`, `node:22-trixie-slim` and `python:3.13-slim-trixie`.
+
+### Known upstream bugs
+
+- New, found on SparkplugNet 1.6.0: its host writes `datatype` 0 into every command metric, which the pysparkplug edge (`NotImplementedError`, it disconnects) and the tahu-js edge (value `null`) cannot decode; `sparkplugnet` joins the peers of their datatype entries. Its host drops the data metrics of the pysparkplug edge, which carry a name and an alias where Sparkplug requires the alias only ([pysparkplug#23](https://github.com/matteosox/pysparkplug/issues/23)). With dead nodes now going offline, the SparkplugNet edge reaches the Tahu host's alias-reuse bug on a device birth, as srad does.
+
+srad stays on 0.5.0: 0.6.0 and 0.7.0 fail their candidate test. The contract and the fixtures do not change.
+
+---
+
 ## v0.4.1
 
 **Date:** 2026-11-15

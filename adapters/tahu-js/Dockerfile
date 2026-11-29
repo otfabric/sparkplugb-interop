@@ -11,7 +11,7 @@
 # Docker Hub serves exactly the same image.
 ARG BASE_REGISTRY=docker.io/library
 # node:22-trixie-slim, multi-arch index (linux/amd64 and linux/arm64).
-ARG NODE_DIGEST=sha256:8eb619e402eaede1748a3c8173bffab391592812e85136452f781741c7242ddf
+ARG NODE_DIGEST=sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6
 
 FROM ${BASE_REGISTRY}/node:22-trixie-slim@${NODE_DIGEST} AS build
 

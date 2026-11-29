@@ -13,16 +13,16 @@ third-party stacks never have to be integrated into the library under test.
 |---------|----------------|----------|:----:|:----:|-------|
 | `tahu` | [Eclipse Tahu](https://github.com/eclipse-tahu/tahu) 1.0.21 | Java | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-tahu` |
 | `pysparkplug` | [pysparkplug](https://github.com/matteosox/pysparkplug) 0.6.1 | Python | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-pysparkplug` |
-| `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) 1.4.1 | C# | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-sparkplugnet` |
+| `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) 1.6.0 | C# | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-sparkplugnet` |
 | `srad` | [srad](https://github.com/dpazj/srad) 0.5.0 | Rust | yes | yes | `ghcr.io/otfabric/sparkplugb-interop-srad` |
 | `tahu-js` | [Eclipse Tahu sparkplug-client](https://github.com/eclipse-tahu/tahu/tree/master/javascript) 3.2.4 | JavaScript | yes | no | `ghcr.io/otfabric/sparkplugb-interop-tahu-js` |
 | `sparkplughost` | [EvergenEnergy/sparkplughost](https://github.com/EvergenEnergy/sparkplughost) v0.4.0 | Go | no | yes | `ghcr.io/otfabric/sparkplugb-interop-sparkplughost` |
 
 | Broker | Version | Image (pinned by digest in [versions.yaml](versions.yaml)) |
 |--------|---------|-------|
-| Eclipse Mosquitto | 2.1.2 | `eclipse-mosquitto:2.1.2-alpine` |
+| Eclipse Mosquitto | 2.1.4 | `eclipse-mosquitto:2.1.4-alpine` |
 | HiveMQ Community Edition | 2026.5 | `hivemq/hivemq-ce:2026.5` |
-| EMQX | 6.3.2 | `emqx/emqx:6.3.2` |
+| EMQX | 6.3.3 | `emqx/emqx:6.3.3` |
 | NanoMQ | 0.25.7 | `emqx/nanomq:0.25.7` |
 
 The stacks do not all do the same: only Tahu (Java) waits for a primary host,
@@ -79,7 +79,7 @@ An edge node and a host application, on one broker:
 
 ```sh
 docker network create sp
-docker run -d --name broker --network sp eclipse-mosquitto:2.1.2-alpine mosquitto -c /mosquitto-no-auth.conf
+docker run -d --name broker --network sp eclipse-mosquitto:2.1.4-alpine mosquitto -c /mosquitto-no-auth.conf
 docker run -d --name host --network sp ghcr.io/otfabric/sparkplugb-interop-srad:dev host --broker tcp://broker --host-id h1
 docker run -d --name edge --network sp ghcr.io/otfabric/sparkplugb-interop-tahu:dev edge --broker tcp://broker
 docker exec edge sparkplugb-interop call publish-data --payload '{"update": 0}'
