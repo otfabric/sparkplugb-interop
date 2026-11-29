@@ -8,9 +8,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::json;
-use srad::client::MessageKind;
-use srad::client::{Event, LastWill, StatePayload};
-use srad::client_rumqtt as rumqtt;
+use srad::client::{MessageKind, MessagePayload};
+use srad::client::{ClientError, Event, LastWill, StatePayload};
+use srad_client_rumqtt as rumqtt;
 use srad::types::constants::BDSEQ;
 use srad::types::payload::{metric, Payload};
 use srad::types::topic::{DeviceTopic, NodeTopic, StateTopic, TopicFilter};
@@ -46,13 +46,24 @@ pub struct Taps {
     pub state: broadcast::Sender<(String, bool)>,
     /// Set before a clean stop, so that the disconnect is not a lost connection.
     pub stopping: AtomicBool,
+    /// The edge's primary host: its STATE becomes `primary-host` events.
+    pub primary: Option<String>,
+    /// Set while the primary host is offline: srad then ends the session and
+    /// connects anew, so that disconnect is not a lost connection either.
+    pub primary_offline: AtomicBool,
     /// Every NBIRTH, NDATA, NDEATH, DBIRTH, DDATA and DDEATH received, in order.
     pub received: Option<mpsc::UnboundedSender<Received>>,
 }
 
 impl Taps {
-    pub fn new(emit_published: bool, received: Option<mpsc::UnboundedSender<Received>>) -> Arc<Self> {
+    pub fn new(
+        emit_published: bool,
+        primary: Option<String>,
+        received: Option<mpsc::UnboundedSender<Received>>,
+    ) -> Arc<Self> {
         Arc::new(Taps {
+            primary,
+            primary_offline: AtomicBool::new(false),
             received,
             emit_published,
             published: broadcast::channel(256).0,
@@ -99,19 +110,23 @@ pub struct TapClient {
 
 #[async_trait]
 impl srad::client::Client for TapClient {
-    async fn disconnect(&self) -> Result<(), ()> {
+    async fn disconnect(&self) -> Result<(), ClientError> {
         self.inner.disconnect().await
     }
 
-    async fn publish_state_message(&self, topic: StateTopic, payload: StatePayload) -> Result<(), ()> {
+    async fn disconnect_with_will(&self) -> Result<bool, ClientError> {
+        self.inner.disconnect_with_will().await
+    }
+
+    async fn publish_state_message(&self, topic: StateTopic, payload: StatePayload) -> Result<(), ClientError> {
         self.inner.publish_state_message(topic, payload).await
     }
 
-    async fn try_publish_state_message(&self, topic: StateTopic, payload: StatePayload) -> Result<(), ()> {
+    async fn try_publish_state_message(&self, topic: StateTopic, payload: StatePayload) -> Result<(), ClientError> {
         self.inner.try_publish_state_message(topic, payload).await
     }
 
-    async fn publish_node_message(&self, topic: NodeTopic, payload: Payload) -> Result<(), ()> {
+    async fn publish_node_message(&self, topic: NodeTopic, payload: Payload) -> Result<(), ClientError> {
         let (t, p) = (topic.topic.clone(), payload.clone());
         let r = self.inner.publish_node_message(topic, payload).await;
         if r.is_ok() {
@@ -120,7 +135,7 @@ impl srad::client::Client for TapClient {
         r
     }
 
-    async fn try_publish_node_message(&self, topic: NodeTopic, payload: Payload) -> Result<(), ()> {
+    async fn try_publish_node_message(&self, topic: NodeTopic, payload: Payload) -> Result<(), ClientError> {
         let (t, p) = (topic.topic.clone(), payload.clone());
         let r = self.inner.try_publish_node_message(topic, payload).await;
         if r.is_ok() {
@@ -129,7 +144,7 @@ impl srad::client::Client for TapClient {
         r
     }
 
-    async fn publish_device_message(&self, topic: DeviceTopic, payload: Payload) -> Result<(), ()> {
+    async fn publish_device_message(&self, topic: DeviceTopic, payload: Payload) -> Result<(), ClientError> {
         let (t, p) = (topic.topic.clone(), payload.clone());
         let r = self.inner.publish_device_message(topic, payload).await;
         if r.is_ok() {
@@ -138,7 +153,7 @@ impl srad::client::Client for TapClient {
         r
     }
 
-    async fn try_publish_device_message(&self, topic: DeviceTopic, payload: Payload) -> Result<(), ()> {
+    async fn try_publish_device_message(&self, topic: DeviceTopic, payload: Payload) -> Result<(), ClientError> {
         let (t, p) = (topic.topic.clone(), payload.clone());
         let r = self.inner.try_publish_device_message(topic, payload).await;
         if r.is_ok() {
@@ -147,7 +162,7 @@ impl srad::client::Client for TapClient {
         r
     }
 
-    async fn subscribe_many(&self, topics: Vec<TopicFilter>) -> Result<(), ()> {
+    async fn subscribe_many(&self, topics: Vec<TopicFilter>) -> Result<(), ClientError> {
         self.inner.subscribe_many(topics).await
     }
 }
@@ -167,12 +182,17 @@ impl srad::client::EventLoop for TapEventLoop {
             }
             Event::Offline => {
                 let _ = self.taps.online.send(false);
-                if !self.taps.stopping.load(Ordering::SeqCst) {
+                if !self.taps.stopping.load(Ordering::SeqCst) && !self.taps.primary_offline.load(Ordering::SeqCst) {
                     emit("connection-lost", json!({"detail": "the MQTT connection was closed"}));
                     std::process::exit(1);
                 }
             }
             Event::State { host_id, payload } => {
+                if self.taps.primary.as_ref() == Some(host_id) {
+                    let online = matches!(payload, StatePayload::Online { .. });
+                    self.taps.primary_offline.store(!online, Ordering::SeqCst);
+                    emit("primary-host", json!({"hostId": host_id, "online": online}));
+                }
                 let _ = self
                     .taps
                     .state
@@ -199,12 +219,22 @@ impl TapEventLoop {
             MessageKind::Data => "DATA",
             _ => return,
         };
+        let payload = match &m.payload {
+            MessagePayload::Decoded(p) => p.clone(),
+            MessagePayload::Encoded(b) => match MessagePayload::Encoded(b.clone()).decode() {
+                Ok(p) => p,
+                Err(e) => {
+                    diag(format!("{prefix}{verb} from {group}/{node}: {e}"));
+                    return;
+                }
+            },
+        };
         let _ = tx.send(Received {
             kind: format!("{prefix}{verb}"),
             group: group.into(),
             node: node.into(),
             device: device.map(str::to_string),
-            payload: m.payload.clone(),
+            payload,
         });
     }
 }

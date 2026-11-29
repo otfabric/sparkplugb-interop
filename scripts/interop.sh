@@ -185,6 +185,9 @@ compare() {
         && [[ "$(jq -cS --argjson r "${relax}" "${any}" <<<"${got}" | LC_ALL=C sort)" == "$(jq -cS --argjson r "${relax}" "${any}" <<<"${want}" | LC_ALL=C sort)" ]] \
         && [[ "$(jq -cs "${seqs}" <<<"${got}")" == "$(jq -cs "${seqs}" <<<"${want}")" ]]; }; then
         outcome 0 "${PAIR}: ${label}" "${step}"
+        # A rebirth's DBIRTHs may have come in another device order: later
+        # steps compare against what the host saw.
+        if [[ "${relax}" != "[]" ]]; then mapfile -t EXPECTED < <(printf '%s\n' "${got}"); fi
     else
         outcome 1 "${PAIR}: ${label}" "${step}"
         if [[ -n "${VERBOSE:-}" || -z "$(known_bug "${step}")" ]]; then
@@ -357,10 +360,18 @@ pairing() {  # pairing <host adapter> <edge adapter> <fixture>
     if [[ "${how}" == clean ]]; then
         # An edge node may publish a DDEATH for each device before its NDEATH
         # (Tahu does); Sparkplug allows it, so they are expected too.
-        local mine=".event == \"message\" and .edgeNode == \"${EDGE_NODE}\""
+        local mine=".event == \"message\" and .edgeNode == \"${EDGE_NODE}\"" after=${#EXPECTED[@]} extra
         wait_events "${H}" "${mine} and .type == \"NDEATH\"" 1 >/dev/null || true
         expect "$(events "${H}" "select(${mine})" | tail -n "+${#EXPECTED[@]}" \
             | jq -c --slurpfile fx "${FIXTURE_FILE}" "\$fx[0] as \$fx | ${NORMALIZE} | select(.type == \"DDEATH\")")"
+        # An edge node may also close the connection without an MQTT
+        # DISCONNECT after its NDEATH, so that the broker delivers the will
+        # (srad does, for MQTT 5's Disconnect with Will Message): a second
+        # NDEATH, which counts only with the bdSeq of the birth.
+        sleep 1
+        extra=$(events "${H}" "select(${mine})" | tail -n "+${after}" \
+            | jq -c --argjson b "${bdseq:-null}" 'select(.type == "NDEATH" and .bdSeq == $b)' | tail -n +2 | grep -c . || true)
+        for (( ; extra > 0; extra-- )); do expect '{"type":"NDEATH","device":null,"seq":null,"metrics":[]}'; done
     fi
     compare "NDEATH on a ${how} stop" "${step}"
     at "${step}-bdseq"

@@ -15,7 +15,7 @@ use std::time::Duration;
 use rumqttc::v5::MqttOptions;
 use serde_json::{json, Map, Value};
 use srad::app::{AppClient, AppEvent, AppEventLoop, PublishTopic, SubscriptionConfig};
-use srad::client_rumqtt as rumqtt;
+use srad_client_rumqtt as rumqtt;
 use srad::types::constants::BDSEQ;
 use srad::types::payload::{metric, DataType, Metric};
 use srad::types::{MetricId, MetricValue};
@@ -301,7 +301,7 @@ pub async fn run(role: RoleFlags, host_id: String) -> i32 {
         .clone()
         .unwrap_or_else(|| format!("sparkplugb-interop-{ADAPTER}-host-{host_id}"));
     let (tx, mut received) = mpsc::unbounded_channel();
-    let taps = Taps::new(false, Some(tx));
+    let taps = Taps::new(false, None, Some(tx));
     let opts = MqttOptions::new(client_id, role.host.clone(), role.port);
     let (el, cl) = rumqtt::EventLoop::new(opts, 256);
     let (mut app, client) = AppEventLoop::new(

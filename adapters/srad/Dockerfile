@@ -17,7 +17,7 @@ ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b048
 FROM ${BASE_REGISTRY}/rust:1.95-slim-trixie@${RUST_DIGEST} AS build
 
 # The upstream release, from crates.io with the checksums of Cargo.lock.
-ARG SRAD_VERSION=0.5.0
+ARG SRAD_VERSION=0.7.0
 
 WORKDIR /src
 COPY adapters/srad/Cargo.toml adapters/srad/Cargo.lock /src/
@@ -36,7 +36,7 @@ RUN set -eu; \
 FROM ${BASE_REGISTRY}/debian:trixie-slim@${DEBIAN_DIGEST} AS runtime
 
 ARG ADAPTER_VERSION=dev
-ARG SRAD_VERSION=0.5.0
+ARG SRAD_VERSION=0.7.0
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin interop \
     && mkdir -p /run/sparkplugb-interop \
@@ -50,7 +50,7 @@ ADD --chmod=0644 --checksum=sha256:508a77d2e7b51d98adeed32648ad124b7b30241a8e70b
 ADD --chmod=0644 --checksum=sha256:a6cba85bc92e0cff7a450b1d873c0eaa2e9fc96bf472df0247a26bec77bf3ff9 \
     https://raw.githubusercontent.com/dpazj/srad/srad-v${SRAD_VERSION}/LICENSE-APACHE /licenses/srad/LICENSE-APACHE
 ADD --chmod=0644 --checksum=sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 \
-    https://raw.githubusercontent.com/bytebeamio/rumqtt/rumqttc-0.24.0/LICENSE /licenses/rumqttc-0.24.0/LICENSE
+    https://raw.githubusercontent.com/bytebeamio/rumqtt/rumqttc-0.25.1/LICENSE /licenses/rumqttc-0.25.1/LICENSE
 COPY LICENSE /licenses/sparkplugb-interop/LICENSE
 COPY adapters/srad/THIRD_PARTY_NOTICES.md /licenses/THIRD_PARTY_NOTICES.md
 COPY --from=build /out/sparkplugb-interop /usr/local/bin/sparkplugb-interop

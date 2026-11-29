@@ -26,6 +26,27 @@ manual workflow and no releases (`own/go-sparkplugb/README.md`).
 
 ---
 
+## v0.4.3
+
+**Date:** 2026-11-29
+**Previous release:** v0.4.2
+
+### Changed
+
+- **`srad` on srad 0.7.0** (was 0.5.0; srad-eon 0.6.0, srad-client-rumqtt 0.5.0, now a dependency of its own, on rumqttc 0.25.1 with rustls 0.23 and aws-lc-rs). The adapter follows the API of 0.6.0 and 0.7.0: typed `ClientError`, deferred payload decoding, `disconnect_with_will`. These had made the candidate tests of 0.6.0 and 0.7.0 fail.
+- **`srad` edge declares `rebirthCommand`, the `rebirth` call and `primaryHost`:** srad 0.6.0 answers an NCMD `Node Control/Rebirth` itself, keeping `bdSeq`, and with `--primary-host` waits for the host's STATE before its births, and on an offline STATE publishes NDEATH and connects anew.
+- srad 0.6.0 encodes negative Int8 and Int16 sign-extended, as Tahu and SparkplugNet do ([srad#46](https://github.com/dpazj/srad/issues/46), fixed by [#47](https://github.com/dpazj/srad/pull/47)), and reads UInt32 from either protobuf field. The Tahu and tahu-js UInt32 entries against the srad host are gone, and `srad` joins the edges of the pysparkplug host's Int8/Int16 entry (a specification ambiguity: pysparkplug reads the width-sized form only).
+- **Self-test:** after a rebirth whose DBIRTHs come in another device order, which the contract allows, later steps compare against what the host saw instead of the fixture order (srad is the first edge to rebirth in another order). On a clean stop, further NDEATHs with the `bdSeq` of the birth are accepted: srad 0.6.0 and later publish NDEATH and then close the connection so that the broker publishes the will as well.
+- The srad entry for NanoMQ's late will is gone: srad 0.6.0 and later send no MQTT DISCONNECT on a clean stop.
+
+### Known upstream bugs
+
+- Reported: the SparkplugNet 1.6.0 host drops an NDEATH whose `bdSeq` metric has no datatype, as srad sends it ([SparkplugNet#136](https://github.com/SeppPenner/SparkplugNet/issues/136), proposed fix [#137](https://github.com/SeppPenner/SparkplugNet/pull/137), tracked in [#32](https://github.com/otfabric/sparkplugb-interop/issues/32)).
+
+The contract and the fixtures do not change.
+
+---
+
 ## v0.4.2
 
 **Date:** 2026-11-29
