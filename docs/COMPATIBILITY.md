@@ -267,6 +267,10 @@ edge raises `NotImplementedError` on the datatype and disconnects; the tahu-js
 request included. Both are listed with
 [metrics without a datatype](#metrics-without-a-datatype).
 
+Its edge node adds the `bdSeq` metric to NDATA too, without a datatype, as
+Sparkplug allows for a metric of the birth. A host that resolves the datatype
+from its birth metrics needs to include the NBIRTH's `bdSeq` in them.
+
 ### pysparkplug data carries names and aliases
 
 `[tck-id-payloads-alias-data-cmd-requirement]`: NDATA, DDATA, NCMD and DCMD of
