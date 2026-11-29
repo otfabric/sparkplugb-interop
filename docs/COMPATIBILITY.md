@@ -81,21 +81,20 @@ have the intermittent
 ⁶ tahu-js [cannot decode commands without a datatype](#metrics-without-a-datatype) (from srad and Tahu).
 ⁷ The Tahu host [rejects a DBIRTH that reuses aliases](#tahu-host-rejects-a-dbirth-that-reuses-aliases).
 
-Verified with the pins above on 2026-11-01 by [CI run 41297617473](https://github.com/otfabric/sparkplugb-interop/actions/runs/41297617473),
-commit 5396496, six adapters on each broker (59 pairings per broker, all three
-fixtures). Mosquitto is the same on linux/amd64 and linux/arm64, the other
-brokers are on linux/amd64. The counts are the last line of each job's log.
+Verified with the pins above on 2026-11-29 by [CI run 46240816371](https://github.com/otfabric/sparkplugb-interop/actions/runs/46240816371),
+commit 309b01d, on each broker (all three fixtures). Mosquitto is the same on
+linux/amd64 and linux/arm64, the other brokers are on linux/amd64. The counts
+are the last line of each job's log.
 
 | Broker | Passed | Failed | Known bugs | Skipped (capability) |
 |--------|-------:|-------:|-----------:|---------------------:|
-| Mosquitto 2.1.2 | 689 | 0 | 191 | 168 |
-| HiveMQ CE 2026.5 | 681 | 0 | 199 | 168 |
-| EMQX 6.3.2 | 694 | 0 | 186 | 168 |
-| NanoMQ 0.25.7 | 667 | 0 | 213 | 168 |
+| Mosquitto 2.1.4 | 805 | 0 | 141 | 125 |
+| HiveMQ CE 2026.5 | 805 | 0 | 141 | 125 |
+| EMQX 6.3.3 | 805 | 0 | 141 | 125 |
+| NanoMQ 0.25.7 | 781 | 0 | 165 | 125 |
 
 The difference between brokers is the intermittent findings, so a count moves
-from run to run on HiveMQ CE and NanoMQ: NanoMQ gave 636 passed and 244 known bugs
-in the run of the same commit that the push started.
+from run to run on HiveMQ CE and NanoMQ.
 
 ## Findings
 
