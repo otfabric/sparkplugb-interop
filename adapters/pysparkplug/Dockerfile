@@ -10,7 +10,7 @@
 # Docker Hub serves exactly the same image.
 ARG BASE_REGISTRY=docker.io/library
 # python:3.13-slim-trixie, multi-arch index (linux/amd64 and linux/arm64).
-ARG PYTHON_DIGEST=sha256:57b29a7c050c4e679e4bea572e14b3965cf4b5839de2da49d55e49ffc4024f39
+ARG PYTHON_DIGEST=sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
 FROM ${BASE_REGISTRY}/python:3.13-slim-trixie@${PYTHON_DIGEST} AS build
 

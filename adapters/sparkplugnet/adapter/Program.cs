@@ -1089,7 +1089,13 @@ internal sealed class Edge : Role
             var changes = new List<(FixtureMetric Meta, Metric Known, Metric Value)>();
             foreach (var m in list)
             {
-                if (scope is not null && scope.TryGetValue(m.Name, out var e) && e.Meta.Writable && Values.FromSpb(m.DataType) == e.Meta.DataType)
+                // SparkplugNet 1.6.0 hands over a command metric that it resolved
+                // against the birth (srad sends no datatype) by its alias, without
+                // the name.
+                var key = string.IsNullOrEmpty(m.Name) && m.Alias is ulong alias
+                    ? scope?.FirstOrDefault(kv => kv.Value.Meta.Alias == alias).Key
+                    : m.Name;
+                if (scope is not null && key is not null && scope.TryGetValue(key, out var e) && e.Meta.Writable && Values.FromSpb(m.DataType) == e.Meta.DataType)
                 {
                     changes.Add((e.Meta, e.Known, m));
                 }
@@ -1507,7 +1513,7 @@ internal static class Program
                 ["calls"] = new JsonArray([.. EdgeCalls.Select(c => (JsonNode)c)]),
                 ["features"] = new JsonObject
                 {
-                    ["aliases"] = false, ["rebirthCommand"] = false, ["writes"] = true, ["primaryHost"] = false, ["gracefulDeath"] = true,
+                    ["aliases"] = false, ["rebirthCommand"] = true, ["writes"] = true, ["primaryHost"] = false, ["gracefulDeath"] = true,
                 },
             },
             ["host"] = new JsonObject

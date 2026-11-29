@@ -25,7 +25,7 @@ about it.
 
 ```sh
 docker network create spb
-docker run -d --name broker --network spb eclipse-mosquitto:2.1.2-alpine mosquitto -c /mosquitto-no-auth.conf
+docker run -d --name broker --network spb eclipse-mosquitto:2.1.4-alpine mosquitto -c /mosquitto-no-auth.conf
 docker run -d --name go-host --network spb ghcr.io/otfabric/sparkplugb-interop-otfabric:<tag> \
     host --broker tcp://broker:1883 --host-id my-host
 docker run -d --name go-edge --network spb ghcr.io/otfabric/sparkplugb-interop-otfabric:<tag> \

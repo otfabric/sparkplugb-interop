@@ -12,7 +12,7 @@ ARG BASE_REGISTRY=docker.io/library
 # maven:3.9.16-eclipse-temurin-21-noble, multi-arch index (linux/amd64 and linux/arm64).
 ARG MAVEN_DIGEST=sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320
 # eclipse-temurin:21.0.12.1_1-jre-noble, multi-arch index (linux/amd64 and linux/arm64).
-ARG JRE_DIGEST=sha256:dd4cbbf22ea3efd0b0bf3c72618a1999e6ba7394afdebf2d0780b2fdee8c6694
+ARG JRE_DIGEST=sha256:cd35bb33859641c5374415826a5951845104093eaa401cbe9d3d9023444f1c13
 
 FROM ${BASE_REGISTRY}/maven:3.9.16-eclipse-temurin-21-noble@${MAVEN_DIGEST} AS build
 

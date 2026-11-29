@@ -11,13 +11,13 @@
 ARG DOTNET_REGISTRY=mcr.microsoft.com/dotnet
 # sdk:10.0 (10.0.403) and runtime:10.0 (10.0.14), Ubuntu 24.04, multi-arch
 # indexes (linux/amd64 and linux/arm64).
-ARG SDK_DIGEST=sha256:de4fe90a98845d75910b9769662465c84de1a934665c431279d1382b2bddc02b
-ARG RUNTIME_DIGEST=sha256:a3f9f81954b9c810af2ed18849716c8dc74a4707bd0907fdbd69be81554c0f30
+ARG SDK_DIGEST=sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d
+ARG RUNTIME_DIGEST=sha256:0a0e20d12b84b081fb737fddb92d8d205edce9ac2dc62796d2aab30f03804498
 
 FROM ${DOTNET_REGISTRY}/sdk:10.0@${SDK_DIGEST} AS build
 
 # The upstream release, from NuGet with the content hashes of packages.lock.json.
-ARG SPARKPLUGNET_VERSION=1.4.1
+ARG SPARKPLUGNET_VERSION=1.6.0
 
 ENV DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NUGET_PACKAGES=/nuget
 WORKDIR /src
@@ -48,7 +48,7 @@ RUN set -eu; \
 FROM ${DOTNET_REGISTRY}/runtime:10.0@${RUNTIME_DIGEST} AS runtime
 
 ARG ADAPTER_VERSION=dev
-ARG SPARKPLUGNET_VERSION=1.4.1
+ARG SPARKPLUGNET_VERSION=1.6.0
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin interop \
     && mkdir -p /run/sparkplugb-interop \

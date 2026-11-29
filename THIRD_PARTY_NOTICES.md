@@ -52,7 +52,7 @@ The tests run these brokers; no image of this repository contains them.
 
 | Broker | Version | Licence |
 |--------|---------|---------|
-| Eclipse Mosquitto | 2.1.2 | EPL-2.0 OR BSD-3-Clause |
+| Eclipse Mosquitto | 2.1.4 | EPL-2.0 OR BSD-3-Clause |
 | HiveMQ Community Edition | 2026.5 | Apache-2.0 |
-| EMQX | 6.3.2 | BSL-1.1 |
+| EMQX | 6.3.3 | BSL-1.1 |
 | NanoMQ | 0.25.7 | MIT |

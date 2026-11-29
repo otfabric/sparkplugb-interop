@@ -12,7 +12,7 @@ ARG BASE_REGISTRY=docker.io/library
 # golang:1.25.14-trixie, multi-arch index (linux/amd64 and linux/arm64).
 ARG GOLANG_DIGEST=sha256:2c4c60ef415fbfa5e90300722293bef36c5e63fae17570ce18f580af933dbd73
 # debian:trixie-slim, multi-arch index; it has the test(1) of the health check.
-ARG DEBIAN_DIGEST=sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad
+ARG DEBIAN_DIGEST=sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0
 
 FROM ${BASE_REGISTRY}/golang:1.25.14-trixie@${GOLANG_DIGEST} AS build
 
