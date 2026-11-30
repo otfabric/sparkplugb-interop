@@ -26,6 +26,23 @@ manual workflow and no releases (`own/go-sparkplugb/README.md`).
 
 ---
 
+## v0.4.4
+
+**Date:** 2026-12-01
+**Previous release:** v0.4.3
+
+### Fixed
+
+- **The Eclipse Tahu image no longer fails to build when a Maven Central download fails** ([#35](https://github.com/otfabric/sparkplugb-interop/pull/35)). The build ran `dependency:go-offline` by prefix, and a failed download of the plugin group metadata ended it after about 300 s with only "No plugin found for prefix 'dependency'" (scheduled CI, 2026-11-17 and 2026-11-29). It now runs `org.apache.maven.plugins:maven-dependency-plugin:3.8.1` by full coordinate, the version pom.xml pins, recorded as `tahu.build_plugin` in versions.yaml and checked against the Dockerfile and pom.xml by `scripts/check-versions.sh`; Maven retries a 429 or 503 up to five times with a 120 s request timeout, the online resolution runs up to three times, and failed transfers are logged (`--no-transfer-progress` instead of `-q`). The repository checksums and `dependencies.sha256` are verified as before, so the image contains the same jars.
+
+### Changed
+
+- The engineering policy pin moves to otfabric/engineering policy 1.7 ([#37](https://github.com/otfabric/sparkplugb-interop/pull/37)). `own/go-sparkplugb` starts from go-sparkplugb v0.9.0 for local work ([#36](https://github.com/otfabric/sparkplugb-interop/pull/36)); its image is not part of these releases.
+
+The contract, the fixtures, the upstream versions and the broker pins do not change.
+
+---
+
 ## v0.4.3
 
 **Date:** 2026-11-29
