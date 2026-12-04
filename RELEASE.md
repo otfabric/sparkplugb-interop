@@ -26,6 +26,20 @@ manual workflow and no releases (`own/go-sparkplugb/README.md`).
 
 ---
 
+## v0.4.5
+
+**Date:** 2026-12-04
+**Previous release:** v0.4.4
+
+### Changed
+
+- **`sparkplughost` on Go 1.26:** the adapter's `go.mod` declares `go 1.26.0` (was `go 1.25.11`), the organisation's minimum since otfabric/engineering policy 1.9, and its image is built with `golang:1.27.2-trixie` (was `golang:1.25.14-trixie`), by digest, the base image `own/go-sparkplugb` already uses; `versions.yaml`, the candidate build of `scripts/candidate.sh` and the adapter's THIRD_PARTY_NOTICES.md follow. The sparkplughost pin (v0.4.0), the overlay and the adapter's code do not change. The binary runs with the Go 1.26 defaults of `GODEBUG` instead of those of Go 1.25; the adapter accepts only `tcp://` brokers, so the new TLS defaults do not apply, and its broker URLs (host names, IPv4, IPv6) parse as before. The adapter and overlay tests in the image build and the smoke test pass.
+- The engineering policy pin moves to otfabric/engineering policy 1.9.
+
+The contract, the fixtures, the other adapters, the upstream versions and the broker pins do not change.
+
+---
+
 ## v0.4.4
 
 **Date:** 2026-12-01
