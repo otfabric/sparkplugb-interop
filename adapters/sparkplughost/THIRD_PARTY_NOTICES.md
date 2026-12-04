@@ -30,6 +30,6 @@ golang.org/x/sync (BSD-3-Clause). Their paths and versions are in
 ## Go and Debian
 
 The binary is built with Go (BSD-3-Clause) from the image
-`golang:1.25.14-trixie`, and runs on `debian:trixie-slim` (both pinned by
+`golang:1.27.2-trixie`, and runs on `debian:trixie-slim` (both pinned by
 digest), whose Debian packages are under their own licences, listed in
 `/usr/share/doc/*/copyright`.

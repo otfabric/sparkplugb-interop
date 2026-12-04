@@ -93,7 +93,7 @@ tahu-js)
     tool "$(base node:22-trixie-slim NODE_DIGEST)" \
         "npm install --package-lock-only --ignore-scripts --no-audit --no-fund" ;;
 sparkplughost)
-    tool "$(base golang:1.25.14-trixie GOLANG_DIGEST)" \
+    tool "$(base golang:1.27.2-trixie GOLANG_DIGEST)" \
         "export GOTOOLCHAIN=local GOFLAGS=-mod=mod GOPATH=/tmp/go GOCACHE=/tmp/gocache
          go get github.com/EvergenEnergy/sparkplughost@${CANDIDATE} && go mod tidy" ;;
 *)

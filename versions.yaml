@@ -5,7 +5,7 @@
 # Each implementation names the upstream commit of its version (revision) and
 # the lock file that pins its package and every dependency by hash (lock).
 
-interop_version: "0.4.4"
+interop_version: "0.4.5"
 contract_version: "0.3"        # docs/CONTAINER_CONTRACT.md (draft until 1.0); documents carry schemaVersion "1.0"
 fixture_schema: "1.0"          # fixtures/schema/sparkplugb-fixture.schema.json
 
@@ -51,7 +51,7 @@ base_images:
   dotnet-runtime: "mcr.microsoft.com/dotnet/runtime:10.0@sha256:0a0e20d12b84b081fb737fddb92d8d205edce9ac2dc62796d2aab30f03804498"   # sparkplugnet
   rust: "rust:1.95-slim-trixie@sha256:e14e87345b4d5964ddcc3491d27ee046a0f23820f340c3c1e24da6880141f7c0"   # srad (build)
   node: "node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6"   # tahu-js
-  golang: "golang:1.25.14-trixie@sha256:2c4c60ef415fbfa5e90300722293bef36c5e63fae17570ce18f580af933dbd73"   # sparkplughost (build)
+  golang: "golang:1.27.2-trixie@sha256:47667934874913a449b96faa7ef4777fa285d9ec29126ee80ed61c45b7cccf0e"   # sparkplughost (build)
   debian: "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"   # srad, sparkplughost, own/go-sparkplugb
 
 implementations:

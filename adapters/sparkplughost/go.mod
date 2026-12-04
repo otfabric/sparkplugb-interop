@@ -1,6 +1,6 @@
 module github.com/otfabric/sparkplugb-interop/adapters/sparkplughost
 
-go 1.25.11
+go 1.26.0
 
 require (
 	github.com/EvergenEnergy/sparkplughost v0.4.0
