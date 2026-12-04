@@ -3,7 +3,7 @@ module github.com/otfabric/sparkplugb-interop/own/go-sparkplugb
 go 1.26.0
 
 require (
-	github.com/otfabric/go-sparkplugb v0.10.0
+	github.com/otfabric/go-sparkplugb v0.12.0
 	google.golang.org/protobuf v1.36.12
 )
 
