@@ -60,6 +60,11 @@ commands and STATE it received, through the transport it hands the library.
 The host reports each message from the library's callbacks, after the library
 applied it: names resolved from aliases and datatypes taken from the births by
 the library (`host.App.GetNode`), `seq` and `bdSeq` from the state it keeps.
+The library calls the callbacks on a delivery worker of its own (go-sparkplugb
+v0.11.0 and later), when it may have applied later messages of the edge node,
+so the adapter takes that state through the transport, on the transport's
+goroutine, once the library's handler has applied the message, and the
+callback uses the state of its own message.
 The library holds messages that a broker delivers out of order and asks for a
 rebirth on a gap or an unknown node. It has no callback for that request, so
 the adapter takes it from the transport: an NCMD with `Node Control/Rebirth`
