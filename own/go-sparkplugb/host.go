@@ -3,7 +3,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"fmt"
 	"os/signal"
 	"sort"
@@ -11,11 +13,13 @@ import (
 	"syscall"
 	"time"
 
+	sparkplugb "github.com/otfabric/go-sparkplugb"
 	"github.com/otfabric/go-sparkplugb/host"
 	"github.com/otfabric/go-sparkplugb/mqtt"
 	"github.com/otfabric/go-sparkplugb/payload"
 	pb "github.com/otfabric/go-sparkplugb/proto"
 	"github.com/otfabric/go-sparkplugb/topic"
+	"google.golang.org/protobuf/proto"
 )
 
 // hostRole is the primary host application: go-sparkplugb's host.App.
@@ -25,7 +29,33 @@ type hostRole struct {
 	mu      sync.Mutex
 	members map[string]string // template definition + "\x00" + member -> datatype, from births
 	bdSeqs  map[string]uint32 // group + "/" + edge node -> datatype of the bdSeq metric of its NBIRTH
+
+	appliedMu sync.Mutex
+	applied   map[string][]*applied // group + "/" + edge node -> its messages, in order, not yet reported
+	pending   *applied              // the message the library's handler is applying
 }
+
+// applied is a message of an edge node and the state the library left the
+// edge node in when it had applied it. The library calls the handlers on a
+// delivery worker of its own, after the transport's goroutine has gone on to
+// later messages, so the state GetNode returns when a handler runs can hold
+// a later seq, aliases or datatypes than the message's.
+type applied struct {
+	typ, device string
+	sum         [sha256.Size]byte // of the message's metrics (metricsSum)
+	done        chan struct{}     // closed once node is set
+	node        *host.EdgeNodeState
+}
+
+// appliedWait bounds how long a handler waits for the transport's goroutine
+// to record the state of its message (the rest of the library's handler).
+const appliedWait = time.Second
+
+// maxApplied bounds the messages kept per edge node: those whose handler has
+// not run yet, at most sparkplugb.MaxQueuedNotifications, and those that were
+// applied without a handler call (dropped), which the next handler call of
+// the edge node discards.
+const maxApplied = 2 * sparkplugb.MaxQueuedNotifications
 
 func runHost(f flags) int {
 	hostID := f.str("host-id", "")
@@ -84,8 +114,8 @@ func runHost(f flags) int {
 // requests on its own as rebirth-requested events.
 func newHostRole(inner mqtt.Transport, f flags, onLost func(error)) (*hostRole, error) {
 	hostID := f.str("host-id", "")
-	h := &hostRole{members: map[string]string{}, bdSeqs: map[string]uint32{}}
-	tr := &tap{inner: inner, onPublish: h.published, onLost: onLost}
+	h := &hostRole{members: map[string]string{}, bdSeqs: map[string]uint32{}, applied: map[string][]*applied{}}
+	tr := &tap{inner: inner, onPublish: h.published, onMessage: h.arrived, onApplied: h.recordApplied, onLost: onLost}
 	app, err := host.New(tr, host.Config{
 		HostID:        hostID,
 		BrokerURL:     f.str("broker", ""),
@@ -147,11 +177,120 @@ func asksRebirth(metrics []*pb.Payload_Metric) bool {
 	return false
 }
 
-// message writes the "message" event. The handlers run one after the other,
-// right after the library applied the message, so the node's state holds its
-// seq, bdSeq, aliases and datatypes.
+// metricsSum identifies the metrics of a message: the tap and the handler
+// each have their own decoding of the same payload.
+func metricsSum(metrics []*pb.Payload_Metric) [sha256.Size]byte {
+	b, err := proto.MarshalOptions{Deterministic: true}.Marshal(&pb.Payload{Metrics: metrics})
+	if err != nil {
+		return [sha256.Size]byte{}
+	}
+	return sha256.Sum256(b)
+}
+
+// arrived records a message of an edge node before the library handles it,
+// on the transport's goroutine, so that its handler, which the library can
+// call as soon as it has applied the message, finds it (stateOf).
+func (h *hostRole) arrived(t string, data []byte) {
+	tp, ok := nodeMessage(t)
+	if !ok {
+		return
+	}
+	var sum [sha256.Size]byte
+	if tp.Type != topic.NDEATH && tp.Type != topic.DDEATH {
+		p, err := payload.Decode(data)
+		if err != nil {
+			return
+		}
+		sum = metricsSum(p.GetMetrics())
+	}
+	key := tp.GroupID + "/" + tp.EdgeNodeID
+	h.appliedMu.Lock()
+	defer h.appliedMu.Unlock()
+	q := append(h.applied[key], &applied{typ: tp.Type.String(), device: tp.DeviceID, sum: sum, done: make(chan struct{})})
+	if len(q) > maxApplied {
+		q = q[len(q)-maxApplied:]
+	}
+	h.applied[key] = q
+	h.pending = q[len(q)-1]
+}
+
+// recordApplied sets the state of the edge node of the message arrived
+// recorded last, once the library's handler has returned. The host sets no
+// decision (AuthorizeNode, SessionChecksFor), so the library applies each
+// message in its handler, in the order the messages arrive.
+func (h *hostRole) recordApplied(t string, _ []byte) {
+	tp, ok := nodeMessage(t)
+	if !ok {
+		return
+	}
+	h.appliedMu.Lock()
+	a := h.pending
+	h.pending = nil
+	h.appliedMu.Unlock()
+	if a == nil {
+		return
+	}
+	a.node = h.app.GetNode(tp.GroupID, tp.EdgeNodeID)
+	close(a.done)
+}
+
+// nodeMessage parses t, the topic of a message of an edge node or a device.
+func nodeMessage(t string) (topic.Topic, bool) {
+	tp, err := topic.Parse(t)
+	if err != nil {
+		return tp, false
+	}
+	switch tp.Type {
+	case topic.NBIRTH, topic.NDATA, topic.NDEATH, topic.DBIRTH, topic.DDATA, topic.DDEATH:
+		return tp, true
+	}
+	return tp, false
+}
+
+// stateOf returns the state of the edge node as the library left it when it
+// had applied the message the handler is called for: the first message
+// recorded for the edge node with the handler's type, device and metrics.
+// The messages recorded before it were applied without a handler call and
+// are discarded. Without one, or when the transport's goroutine has not
+// recorded it within appliedWait, it returns the edge node's state now.
+func (h *hostRole) stateOf(typ, group, node, device string, metrics []*pb.Payload_Metric) *host.EdgeNodeState {
+	var sum [sha256.Size]byte
+	if typ != "NDEATH" && typ != "DDEATH" {
+		sum = metricsSum(metrics)
+	}
+	key := group + "/" + node
+	var found *applied
+	h.appliedMu.Lock()
+	q := h.applied[key]
+	for i, a := range q {
+		if a.typ == typ && a.device == device && bytes.Equal(a.sum[:], sum[:]) {
+			found = a
+			if rest := q[i+1:]; len(rest) > 0 {
+				h.applied[key] = rest
+			} else {
+				delete(h.applied, key)
+			}
+			break
+		}
+	}
+	h.appliedMu.Unlock()
+	if found != nil {
+		select {
+		case <-found.done:
+			if found.node != nil {
+				return found.node
+			}
+		case <-time.After(appliedWait):
+		}
+	}
+	return h.app.GetNode(group, node)
+}
+
+// message writes the "message" event, with the seq, bdSeq, aliases and
+// datatypes of the edge node as the library left them when it had applied
+// the message (stateOf).
 func (h *hostRole) message(typ, group, node, device string, metrics []*pb.Payload_Metric) {
-	ns := h.app.GetNode(group, node)
+	ns := h.stateOf(typ, group, node, device, metrics)
 	var seq, bdSeq, dev any
 	if ns != nil && typ != "NDEATH" {
 		seq = ns.LastSeq

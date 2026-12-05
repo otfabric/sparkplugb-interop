@@ -16,13 +16,15 @@ import (
 // NCMD or the NDEATH before a disconnect; the host's rebirth requests, with
 // the context of the publish) and each message before the library does (the
 // edge's commands that the library answers itself, the primary host's
-// STATE). It tells a connection that ends on its own from a disconnect of the
+// STATE) and once the library's handler has returned (the host's messages,
+// which the library applies in its handler). It tells a connection that ends on its own from a disconnect of the
 // library.
 type tap struct {
 	inner mqtt.Transport
 
 	onPublish func(ctx context.Context, topic string, payload []byte)
 	onMessage func(topic string, payload []byte)
+	onApplied func(topic string, payload []byte)
 	onLost    func(err error)
 
 	mu            sync.Mutex
@@ -64,6 +66,9 @@ func (t *tap) Subscribe(ctx context.Context, topic string, qos byte, handler mqt
 			t.onMessage(topic, payload)
 		}
 		handler(topic, payload)
+		if t.onApplied != nil {
+			t.onApplied(topic, payload)
+		}
 	})
 }
 

@@ -431,3 +431,51 @@ func TestHostDataBdSeqDatatype(t *testing.T) {
 		}
 	})
 }
+
+// TestHostMessageStateOfItsMessage: the library calls the host's handlers on
+// a delivery worker, after the transport's goroutine has applied later
+// messages of the edge node. Each message event still has the seq of its own
+// message, not the edge node's seq when the handler runs: with the handler of
+// the NBIRTH held, three NDATA (two with the same metrics) are applied before
+// any of their handlers runs. Not in a synctest bubble: the handler waits for
+// a mutex, which a bubble does not count as durably blocked.
+func TestHostMessageStateOfItsMessage(t *testing.T) {
+	events := captureEvents(t)
+	tr := &fakeTransport{}
+	h, err := newHostRole(tr, flags{"host-id": "h1", "broker": "tcp://broker:1883"}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.app.Connect(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	temp := func(v float64) *pb.Payload_Metric {
+		m, err := payload.NewMetric("t", pb.DataType_Double, v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	h.mu.Lock() // the NBIRTH's handler waits for it, and the NDATA's behind it
+	tr.deliver(t, "spBv1.0/g/NBIRTH/n", payload.NewPayload(0, payload.BdSeqMetric(0), temp(1)))
+	tr.deliver(t, "spBv1.0/g/NDATA/n", payload.NewPayload(1, temp(2)))
+	tr.deliver(t, "spBv1.0/g/NDATA/n", payload.NewPayload(2, temp(2)))
+	tr.deliver(t, "spBv1.0/g/NDATA/n", payload.NewPayload(3, temp(3)))
+	h.mu.Unlock()
+	if err := h.app.Close(context.Background()); err != nil { // delivers what is queued
+		t.Fatal(err)
+	}
+	var got []any
+	for _, e := range events("message") {
+		got = append(got, e["seq"])
+	}
+	want := []any{float64(0), float64(1), float64(2), float64(3)}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("seq of the message events %v, want %v", got, want)
+	}
+	h.appliedMu.Lock()
+	defer h.appliedMu.Unlock()
+	if len(h.applied) != 0 || h.pending != nil {
+		t.Errorf("messages left recorded: %v", h.applied)
+	}
+}
