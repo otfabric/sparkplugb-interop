@@ -31,6 +31,10 @@ manual workflow and no releases (`own/go-sparkplugb/README.md`).
 **Date:** 2026-12-04
 **Previous release:** v0.4.4
 
+### Fixed
+
+- **The Eclipse Tahu image is built through Google's mirror of Maven Central** (`adapters/tahu/settings.xml`, as the dnp3c image of dnp3-interop). From CI runners Maven Central answers 429 Too Many Requests to every attempt, which failed a nightly job after all its retries on seven nights between 2026-12-03 and 2026-12-23. Every artifact is still checked against the checksum published with it, and the runtime jars against `dependencies.sha256`, so the image contains the same jars.
+
 ### Changed
 
 - **`sparkplughost` on Go 1.26:** the adapter's `go.mod` declares `go 1.26.0` (was `go 1.25.11`), the organisation's minimum since otfabric/engineering policy 1.9, and its image is built with `golang:1.27.2-trixie` (was `golang:1.25.14-trixie`), by digest, the base image `own/go-sparkplugb` already uses; `versions.yaml`, the candidate build of `scripts/candidate.sh` and the adapter's THIRD_PARTY_NOTICES.md follow. The sparkplughost pin (v0.4.0), the overlay and the adapter's code do not change. The binary runs with the Go 1.26 defaults of `GODEBUG` instead of those of Go 1.25; the adapter accepts only `tcp://` brokers, so the new TLS defaults do not apply, and its broker URLs (host names, IPv4, IPv6) parse as before. The adapter and overlay tests in the image build and the smoke test pass.
