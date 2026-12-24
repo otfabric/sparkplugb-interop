@@ -17,7 +17,7 @@ below, and the steps it explains count as known bugs instead of failures.
 |---------|----------|--------|-----|--------|
 | `tahu` | [Eclipse Tahu](https://github.com/eclipse-tahu/tahu) | 1.0.21 | Maven Central `org.eclipse.tahu:tahu-core`, `tahu-edge`, `tahu-host` 1.0.21, SHA-256 of every jar in `adapters/tahu/dependencies.sha256` | independent, Java |
 | `pysparkplug` | [pysparkplug](https://github.com/matteosox/pysparkplug) | 0.6.1 | PyPI, hashed in `adapters/pysparkplug/requirements.txt` | independent, Python |
-| `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) | 1.6.0 | NuGet `[1.6.0]`, content hashes in `adapters/sparkplugnet/adapter/packages.lock.json` | independent, C# |
+| `sparkplugnet` | [SparkplugNet](https://github.com/SeppPenner/SparkplugNet) | 1.6.2 | NuGet `[1.6.2]`, content hashes in `adapters/sparkplugnet/adapter/packages.lock.json` | independent, C# |
 | `srad` | [srad](https://github.com/dpazj/srad) | 0.7.0 | crates.io, checksums in `adapters/srad/Cargo.lock` | independent, Rust |
 | `tahu-js` | [Eclipse Tahu sparkplug-client](https://github.com/eclipse-tahu/tahu/tree/master/javascript) | 3.2.4 | npm, integrity hashes in `adapters/tahu-js/package-lock.json` | independent, JavaScript |
 | `sparkplughost` | [EvergenEnergy/sparkplughost](https://github.com/EvergenEnergy/sparkplughost) | v0.4.0 | Go module, checksum in `adapters/sparkplughost/go.sum`, vendored | independent, Go |
@@ -25,7 +25,7 @@ below, and the steps it explains count as known bugs instead of failures.
 | Broker | Pinned | Image |
 |--------|--------|-------|
 | Eclipse Mosquitto | 2.1.4 | `eclipse-mosquitto:2.1.4-alpine`, by digest |
-| HiveMQ Community Edition | 2026.5 | `hivemq/hivemq-ce:2026.5`, by digest |
+| HiveMQ Community Edition | 2026.6 | `hivemq/hivemq-ce:2026.6`, by digest |
 | EMQX | 6.3.3 | `emqx/emqx:6.3.3`, by digest |
 | NanoMQ | 0.25.7 | `emqx/nanomq:0.25.7`, by digest |
 
@@ -64,7 +64,7 @@ fails because of a listed bug counts as a known bug.
 |-----------------|:----:|:-----------:|:------------:|:----:|:-------:|
 | **tahu** | pass | pass ² ³ | pass ⁷ | pass ⁷ | pass ⁶ |
 | **pysparkplug** | pass ¹ | pass ² | pass ¹ | pass ¹ ³ | pass ¹ |
-| **sparkplugnet** | pass | pass ² ⁴ ⁵ | pass | pass ³ | pass ⁴ |
+| **sparkplugnet** | pass | pass ² ⁴ ⁵ | pass | pass | pass ⁴ |
 | **srad** | pass | pass ² ³ | pass | pass | pass ⁶ |
 | **sparkplughost** | pass | pass ² | pass | pass | pass |
 
@@ -75,13 +75,13 @@ have the intermittent
 
 ¹ The pysparkplug host decodes [width-sized Int8 and Int16 only](#int8-and-int16-are-encoded-two-ways), a specification ambiguity (scalars).
 ² The pysparkplug edge [puts bdSeq + 1 in its NDEATH](#pysparkplug-ndeath-carries-the-next-bdseq).
-³ [Metrics without a datatype](#metrics-without-a-datatype) in the commands of srad and Tahu and in srad's NDEATH, which pysparkplug and SparkplugNet cannot decode (SparkplugNet: [SparkplugNet#136](https://github.com/SeppPenner/SparkplugNet/issues/136)).
+³ [Metrics without a datatype](#metrics-without-a-datatype) in the commands of srad and Tahu and in srad's NDEATH, which pysparkplug cannot decode.
 ⁴ The SparkplugNet host [writes datatype 0 into its commands](#sparkplugnet-commands-carry-datatype-0), which the pysparkplug and tahu-js edges cannot decode.
 ⁵ The pysparkplug edge [sends names with aliases in data](#pysparkplug-data-carries-names-and-aliases), which the SparkplugNet host drops.
 ⁶ tahu-js [cannot decode commands without a datatype](#metrics-without-a-datatype) (from srad and Tahu).
 ⁷ The Tahu host [rejects a DBIRTH that reuses aliases](#tahu-host-rejects-a-dbirth-that-reuses-aliases).
 
-Verified with the pins above on 2026-11-29 by [CI run 46240816371](https://github.com/otfabric/sparkplugb-interop/actions/runs/46240816371),
+Verified on 2026-11-29, with SparkplugNet 1.6.0 and HiveMQ CE 2026.5, by [CI run 46240816371](https://github.com/otfabric/sparkplugb-interop/actions/runs/46240816371),
 commit 309b01d, on each broker (all three fixtures). Mosquitto is the same on
 linux/amd64 and linux/arm64, the other brokers are on linux/amd64. The counts
 are the last line of each job's log.
@@ -95,6 +95,11 @@ are the last line of each job's log.
 
 The difference between brokers is the intermittent findings, so a count moves
 from run to run on HiveMQ CE and NanoMQ.
+
+
+With the pins above, the four pairings of SparkplugNet 1.6.2 and srad pass on
+2026-12-24 without a known bug, on Mosquitto and on HiveMQ CE 2026.6: 144
+passed, 0 failed, 20 skipped on each. CI runs all pairings on every broker.
 
 ## Findings
 
@@ -127,7 +132,7 @@ same.
 |-------|---------|---------|
 | Eclipse Tahu 1.0.21 (Java) | sign-extended | both: truncates to the width |
 | sparkplug-payload 1.0.3, in sparkplug-client (tahu-js) 3.2.4 | sign-extended | sign-extended only: a width-sized Int8 of -8 reads as 248 |
-| SparkplugNet 1.6.0 | sign-extended | both (1.4.1 read sign-extended only and dropped the payload on a width-sized value) |
+| SparkplugNet 1.6.2 | sign-extended | both (1.4.1 read sign-extended only and dropped the payload on a width-sized value) |
 | pysparkplug 0.6.1 | width-sized | width-sized only: a sign-extended value raises `OverflowError` and the whole payload is dropped |
 | srad 0.7.0 | sign-extended (0.5.0 and earlier: width-sized) | both: truncates to the width |
 | sparkplughost v0.4.0 | not applicable | no decoding: it hands the host the protobuf metric |
@@ -164,7 +169,7 @@ of neither form. Each row is what the run gave:
 | Host | Sign-extended | Width-sized | Neither form, such as `0x100` for an Int8 |
 |------|---------------|-------------|--------------------------------------------|
 | Tahu 1.0.21 | the value | the value | the low bits: 0 |
-| SparkplugNet 1.6.0 | the value | the value | payload dropped |
+| SparkplugNet 1.6.2 | the value | the value | payload dropped |
 | pysparkplug 0.6.1 | payload dropped | the value | payload dropped |
 | srad 0.7.0 | the value | the value | the low bits: 0 |
 
@@ -245,11 +250,9 @@ Tahu 1.0.21 sends its commands without datatypes too.
 - pysparkplug 0.6.1, as an edge, fails on such an NCMD and disconnects; as a
   host, drops such an NDEATH, so the node stays online;
 - tahu-js 3.2.4 decodes the value as `null` and applies no command;
-- SparkplugNet 1.6.0, as a host, drops such an NDEATH (`PayloadConverter` throws
-  on datatype Unknown), as 1.4.1 did: it resolves omitted datatypes for data
-  and commands but not for NDEATH. Reported in
+- SparkplugNet up to 1.6.0, as a host, dropped such an NDEATH. Reported in
   [SparkplugNet#136](https://github.com/SeppPenner/SparkplugNet/issues/136),
-  proposed fix [#137](https://github.com/SeppPenner/SparkplugNet/pull/137).
+  fixed by [#137](https://github.com/SeppPenner/SparkplugNet/pull/137) in 1.6.1.
 
 ### Commands carry no seq
 
@@ -259,7 +262,7 @@ one, on which the pysparkplug 0.6.1 edge raises `TypeError`; 1.6.0 sets none.
 
 ### SparkplugNet commands carry datatype 0
 
-The SparkplugNet 1.6.0 application writes `datatype` 0 (Unknown) into every
+The SparkplugNet 1.6.2 application writes `datatype` 0 (Unknown) into every
 metric of NCMD and DCMD, and adds a `bdSeq` metric
 (`AddSessionNumberToCommandMessages`, on by default). The pysparkplug 0.6.1
 edge raises `NotImplementedError` on the datatype and disconnects; the tahu-js
@@ -275,7 +278,7 @@ from its birth metrics needs to include the NBIRTH's `bdSeq` in them.
 
 `[tck-id-payloads-alias-data-cmd-requirement]`: NDATA, DDATA, NCMD and DCMD of
 an edge node that uses aliases carry the alias only. The pysparkplug 0.6.1 edge
-sends the name and the alias. SparkplugNet 1.6.0, as a host, drops every such
+sends the name and the alias. SparkplugNet 1.6.2, as a host, drops every such
 metric ("has a name and an alias set"); the other hosts read the name. Tracked
 upstream in [pysparkplug#23](https://github.com/matteosox/pysparkplug/issues/23).
 
@@ -326,7 +329,7 @@ connection. The adapter sets both to `null`, so no credentials are sent.
 
 MQTT orders messages per topic only. A Sparkplug edge node publishes on
 several topics (NBIRTH, DBIRTH per device, NDATA, DDATA per device), and
-`seq` is what orders them. NanoMQ 0.25.7 and HiveMQ CE 2026.5 deliver them,
+`seq` is what orders them. NanoMQ 0.25.7 and HiveMQ CE 2026.6 deliver them,
 in some runs, out of publishing order: a DBIRTH before its NBIRTH, a DDATA
 before an earlier NDATA. The specification has the host wait a reorder
 timeout for the missing message before it requests a rebirth. The

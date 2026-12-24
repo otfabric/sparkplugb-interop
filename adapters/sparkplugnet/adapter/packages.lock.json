@@ -4,13 +4,13 @@
     "net10.0": {
       "SparkplugNet": {
         "type": "Direct",
-        "requested": "[1.6.0, 1.6.0]",
-        "resolved": "1.6.0",
-        "contentHash": "ND3k5uTuR1ZXLRv96J58DODVigNDBtL0V7zz9FPDuYsEjulyIAulh7TuQmYXH1FUGv6BpOwQdk5YtShsyDoCgQ==",
+        "requested": "[1.6.2, 1.6.2]",
+        "resolved": "1.6.2",
+        "contentHash": "T/eAqkF24HIbolzsJ3tyoDrn5026h5x08rTspo48fmmQMH4pSlCiVzj8VNey1Ab5Wt9IqjCudgwfsk4HyPwvDQ==",
         "dependencies": {
           "MQTTnet": "5.2.0.1603",
           "Microsoft.Extensions.Logging.Abstractions": "11.0.0",
-          "protobuf-net": "3.4.40"
+          "protobuf-net": "3.4.51"
         }
       },
       "Microsoft.Extensions.DependencyInjection.Abstractions": {
@@ -34,16 +34,16 @@
       },
       "protobuf-net": {
         "type": "Transitive",
-        "resolved": "3.4.40",
-        "contentHash": "Gds96uOs0bZlDfLIYHRMee1xmrWxUTLM9HSOlDzUmyzkTGDcMWw3Lgx9TPUxD94r+/E/Y9OEL5Cf3PiTHn9bfw==",
+        "resolved": "3.4.51",
+        "contentHash": "6t2MsLvFpW+f4ck9hFnlW6Vnh1wJI5LbcNsoXoGV5Nt5wP7OtAe6LyOUwHi+4QNpMBLNdooW96mErWw/rAiy8w==",
         "dependencies": {
-          "protobuf-net.Core": "3.4.40"
+          "protobuf-net.Core": "3.4.51"
         }
       },
       "protobuf-net.Core": {
         "type": "Transitive",
-        "resolved": "3.4.40",
-        "contentHash": "UDQ8fbEKqpQktJfFyqkZ22S7P01sJWNmqkYjzbwZdZUHFwHIDigmWIzxmExF7NjbNoTqmv2Dfsu3rOpRHXK5EA=="
+        "resolved": "3.4.51",
+        "contentHash": "mMnvIjzaWYJ7aiiImpEwfH7hZduJSoHbGEQX2jyNTWnzVZJLcne4ZstkHd+0zlcgJYvYCqJx9eW08VjNPgm6ZQ=="
       },
       "System.Diagnostics.DiagnosticSource": {
         "type": "Transitive",

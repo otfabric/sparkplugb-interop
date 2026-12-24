@@ -26,8 +26,8 @@ brokers:
     note: "Run with its bundled /mosquitto-no-auth.conf (anonymous, all interfaces). Its mosquitto_pub is the readiness probe of every broker."
   hivemq-ce:
     upstream: "HiveMQ Community Edition"
-    version: "2026.5"
-    image: "hivemq/hivemq-ce:2026.5@sha256:bac6d4d1d815bffe4bc9a7fca8d06ea12b32d34f84ef2f1851ff4548560ee67b"
+    version: "2026.6"
+    image: "hivemq/hivemq-ce:2026.6@sha256:a9b6cc65d486a8ec9db972099145cf87936b44c2a24821b068d13b6d6128ebb1"
     license: "Apache-2.0"
   emqx:
     upstream: "EMQX"
@@ -46,13 +46,13 @@ brokers:
 base_images:
   maven: "maven:3.9.16-eclipse-temurin-21-noble@sha256:99e61abcff91a9b1333463bd8451fb18495d6eba9250ac66a338b518f8278320"   # tahu (build)
   eclipse-temurin: "eclipse-temurin:21.0.12.1_1-jre-noble@sha256:cd35bb33859641c5374415826a5951845104093eaa401cbe9d3d9023444f1c13"   # tahu
-  python: "python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7"   # pysparkplug
-  dotnet-sdk: "mcr.microsoft.com/dotnet/sdk:10.0@sha256:8c6edfb26c85153f236d26efebd9ad349aec403583f343f201ee67838b23658d"   # sparkplugnet (build)
-  dotnet-runtime: "mcr.microsoft.com/dotnet/runtime:10.0@sha256:0a0e20d12b84b081fb737fddb92d8d205edce9ac2dc62796d2aab30f03804498"   # sparkplugnet
+  python: "python:3.13-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f"   # pysparkplug
+  dotnet-sdk: "mcr.microsoft.com/dotnet/sdk:10.0@sha256:5545bf4f5f5188257bfb050ddc66001bb2307f92d198d637108ffd9e397ec644"   # sparkplugnet (build)
+  dotnet-runtime: "mcr.microsoft.com/dotnet/runtime:10.0@sha256:a921e28c1c1794f6e3fc014c9c9baa0488705f7e1f2d7aa7502c5497b73f814b"   # sparkplugnet
   rust: "rust:1.95-slim-trixie@sha256:e14e87345b4d5964ddcc3491d27ee046a0f23820f340c3c1e24da6880141f7c0"   # srad (build)
-  node: "node:22-trixie-slim@sha256:f0960f8dc047f358e3fb428f36ccba21732194fa5f0cac849f401e63e62fb9e6"   # tahu-js
+  node: "node:22-trixie-slim@sha256:45721e27b64d8e502e2f73c1662ecc4ec1e21da6c750402cbff7b508b4e42298"   # tahu-js
   golang: "golang:1.27.2-trixie@sha256:47667934874913a449b96faa7ef4777fa285d9ec29126ee80ed61c45b7cccf0e"   # sparkplughost (build)
-  debian: "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"   # srad, sparkplughost, own/go-sparkplugb
+  debian: "debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"   # srad, sparkplughost, own/go-sparkplugb
 
 implementations:
   tahu:
@@ -90,14 +90,14 @@ implementations:
     upstream: "SparkplugNet"
     repository: "https://github.com/SeppPenner/SparkplugNet"
     artifact: "SparkplugNet (NuGet)"
-    version: "1.6.0"
-    revision: "1164c90c4b7eef3dba654192d9315534835fd0e4"   # tag 1.6.0; information, the build restores the NuGet package
+    version: "1.6.2"
+    revision: "eed002f4166b3fb26e91a9fb1cfe79b543f77077"   # tag 1.6.2; information, the build restores the NuGet package
     lock: "adapters/sparkplugnet/adapter/packages.lock.json"   # every package by version and content hash (sha512)
     license: "MIT"
     language: "C#"
     independent_engine: true
     roles: [edge, host]
-    dependencies: "MQTTnet 5.2.0.1603, protobuf-net 3.4.40 (locked with content hashes in adapters/sparkplugnet/adapter/packages.lock.json)"
+    dependencies: "MQTTnet 5.2.0.1603, protobuf-net 3.4.51 (locked with content hashes in adapters/sparkplugnet/adapter/packages.lock.json)"
 
   srad:
     priority: P1
@@ -157,4 +157,4 @@ own_implementations:
     build: "own/go-sparkplugb"
     base_images:
       golang: "golang:1.27.2-trixie@sha256:47667934874913a449b96faa7ef4777fa285d9ec29126ee80ed61c45b7cccf0e"
-      debian: "debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0"
+      debian: "debian:trixie-slim@sha256:faa19aad47c2bab02ff384beff2e98af8a452d6a089015a639b502e123d48979"

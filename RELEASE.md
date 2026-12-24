@@ -28,7 +28,7 @@ manual workflow and no releases (`own/go-sparkplugb/README.md`).
 
 ## v0.4.5
 
-**Date:** 2026-12-04
+**Date:** 2026-12-24
 **Previous release:** v0.4.4
 
 ### Fixed
@@ -37,10 +37,14 @@ manual workflow and no releases (`own/go-sparkplugb/README.md`).
 
 ### Changed
 
+- **SparkplugNet 1.6.0 to 1.6.2** (protobuf-net 3.4.51). Its host takes an NDEATH whose `bdSeq` metric has no datatype again, as srad sends it (reported from this harness as [SparkplugNet#136](https://github.com/SeppPenner/SparkplugNet/issues/136), fixed by [#137](https://github.com/SeppPenner/SparkplugNet/pull/137) in 1.6.1), so the entry of `tests/known-bugs.tsv` is gone and those steps pass. The adapter's code does not change.
+- **HiveMQ Community Edition 2026.5 to 2026.6** as the broker of the self-tests; the result is the same.
+- The base images `debian:trixie-slim`, `node:22-trixie-slim`, `python:3.13-slim-trixie` and the .NET 10.0 SDK and runtime are pinned to their current digests.
 - **`sparkplughost` on Go 1.26:** the adapter's `go.mod` declares `go 1.26.0` (was `go 1.25.11`), the organisation's minimum since otfabric/engineering policy 1.9, and its image is built with `golang:1.27.2-trixie` (was `golang:1.25.14-trixie`), by digest, the base image `own/go-sparkplugb` already uses; `versions.yaml`, the candidate build of `scripts/candidate.sh` and the adapter's THIRD_PARTY_NOTICES.md follow. The sparkplughost pin (v0.4.0), the overlay and the adapter's code do not change. The binary runs with the Go 1.26 defaults of `GODEBUG` instead of those of Go 1.25; the adapter accepts only `tcp://` brokers, so the new TLS defaults do not apply, and its broker URLs (host names, IPv4, IPv6) parse as before. The adapter and overlay tests in the image build and the smoke test pass.
 - The engineering policy pin moves to otfabric/engineering policy 1.9.
+- `own/go-sparkplugb` (not in this release) builds against go-sparkplugb v0.17.0 locally.
 
-The contract, the fixtures, the other adapters, the upstream versions and the broker pins do not change.
+The contract and the fixtures do not change; Tahu, pysparkplug, srad, tahu-js, sparkplughost, Mosquitto, EMQX and NanoMQ stay at the pins of v0.4.4.
 
 ---
 
