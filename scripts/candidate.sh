@@ -73,7 +73,7 @@ case "${NAME}" in
 tahu)
     sed -i.bak "s|<tahu.version>${PIN}</tahu.version>|<tahu.version>${CANDIDATE}</tahu.version>|" "${DIR}/pom.xml"
     tool "$(base maven:3.9.16-eclipse-temurin-21-noble MAVEN_DIGEST)" \
-        "mvn -B -q -Dmaven.repo.local=/tmp/m2 dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=/tmp/lib
+        "mvn -B -q -s settings.xml -Dmaven.repo.local=/tmp/m2 dependency:copy-dependencies -DincludeScope=runtime -DoutputDirectory=/tmp/lib
          (cd /tmp/lib && sha256sum *.jar | sort -k2) > dependencies.sha256" ;;
 pysparkplug)
     sed -i.bak "s|^pysparkplug==${PIN}\$|pysparkplug==${CANDIDATE}|" "${DIR}/requirements.in"

@@ -26,20 +26,23 @@ ARG TAHU_VERSION=1.0.21
 ARG DEPENDENCY_PLUGIN=org.apache.maven.plugins:maven-dependency-plugin:3.8.1
 
 WORKDIR /src
-COPY adapters/tahu/pom.xml adapters/tahu/dependencies.sha256 /src/
+COPY adapters/tahu/pom.xml adapters/tahu/settings.xml adapters/tahu/dependencies.sha256 /src/
 # Maven verifies the repository checksums (--strict-checksums); the resolved
 # runtime jars must then match dependencies.sha256 exactly.
-# Downloads from Maven Central fail now and then (rate limiting, stalled
-# connections). Maven retries a 429 or 503 by itself (retryHandler); a timeout
-# or a refused connection it does not retry, so the whole resolution runs up to
-# three times. The local repository keeps what was already verified, and
-# Maven does not cache transfer errors, so a rerun fetches only what is
-# missing. --no-transfer-progress instead of -q keeps Maven's warnings about
-# failed transfers in the build log.
+# Maven Central is reached through Google's mirror of it (settings.xml): from
+# CI runners Maven Central itself answers 429 Too Many Requests to every
+# attempt, for longer than the retries below last (nightly CI, 2026-12-03 to
+# 2026-12-23).
+# A download can still fail now and then (a stalled connection). Maven retries
+# a 429 or 503 by itself (retryHandler); a timeout or a refused connection it
+# does not retry, so the whole resolution runs up to three times. The local
+# repository keeps what was already verified, and Maven does not cache transfer
+# errors, so a rerun fetches only what is missing. --no-transfer-progress
+# instead of -q keeps Maven's warnings about failed transfers in the build log.
 RUN set -eu; \
     grep -q "<tahu.version>${TAHU_VERSION}</tahu.version>" pom.xml; \
     for attempt in 1 2 3; do \
-        if mvn -B --no-transfer-progress --strict-checksums -Dmaven.repo.local=/m2 \
+        if mvn -B -s settings.xml --no-transfer-progress --strict-checksums -Dmaven.repo.local=/m2 \
             -Daether.connector.requestTimeout=120000 \
             -Daether.connector.http.retryHandler.count=5 \
             "${DEPENDENCY_PLUGIN}:go-offline" "${DEPENDENCY_PLUGIN}:copy-dependencies" \
@@ -52,7 +55,7 @@ RUN set -eu; \
     done
 COPY adapters/tahu/src /src/src
 RUN set -eu; \
-    mvn -B -q -o --strict-checksums -Dmaven.repo.local=/m2 package; \
+    mvn -B -q -o -s settings.xml --strict-checksums -Dmaven.repo.local=/m2 package; \
     (cd target/lib && sha256sum *.jar | sort -k2) > /tmp/resolved.sha256; \
     if ! diff -u dependencies.sha256 /tmp/resolved.sha256; then \
         echo "resolved jars differ from adapters/tahu/dependencies.sha256" >&2; exit 1; \
