@@ -15,7 +15,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="SparkplugNet" Version="[1.6.0]" />
+    <PackageReference Include="SparkplugNet" Version="[1.6.2]" />
   </ItemGroup>
 
 </Project>

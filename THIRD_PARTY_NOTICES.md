@@ -37,7 +37,7 @@ them over MQTT and reads their output.
 |-------|-------|---------|---------|--------|---------|
 | `sparkplugb-interop-tahu` | Eclipse Tahu (Java) | 1.0.21 | EPL-2.0 | https://github.com/eclipse-tahu/tahu | [adapters/tahu](adapters/tahu/THIRD_PARTY_NOTICES.md) |
 | `sparkplugb-interop-pysparkplug` | pysparkplug | 0.6.1 | Apache-2.0 | https://github.com/matteosox/pysparkplug | [adapters/pysparkplug](adapters/pysparkplug/THIRD_PARTY_NOTICES.md) |
-| `sparkplugb-interop-sparkplugnet` | SparkplugNet | 1.4.1 | MIT | https://github.com/SeppPenner/SparkplugNet | [adapters/sparkplugnet](adapters/sparkplugnet/THIRD_PARTY_NOTICES.md) |
+| `sparkplugb-interop-sparkplugnet` | SparkplugNet | 1.6.2 | MIT | https://github.com/SeppPenner/SparkplugNet | [adapters/sparkplugnet](adapters/sparkplugnet/THIRD_PARTY_NOTICES.md) |
 | `sparkplugb-interop-srad` | srad | 0.7.0 | MIT OR Apache-2.0 | https://github.com/dpazj/srad | [adapters/srad](adapters/srad/THIRD_PARTY_NOTICES.md) |
 | `sparkplugb-interop-tahu-js` | Eclipse Tahu JavaScript (sparkplug-client) | 3.2.4 | EPL-2.0 | https://github.com/eclipse-tahu/tahu | [adapters/tahu-js](adapters/tahu-js/THIRD_PARTY_NOTICES.md) |
 | `sparkplugb-interop-sparkplughost` | EvergenEnergy/sparkplughost | v0.4.0 | Apache-2.0 | https://github.com/EvergenEnergy/sparkplughost | [adapters/sparkplughost](adapters/sparkplughost/THIRD_PARTY_NOTICES.md) |
@@ -53,6 +53,6 @@ The tests run these brokers; no image of this repository contains them.
 | Broker | Version | Licence |
 |--------|---------|---------|
 | Eclipse Mosquitto | 2.1.4 | EPL-2.0 OR BSD-3-Clause |
-| HiveMQ Community Edition | 2026.5 | Apache-2.0 |
+| HiveMQ Community Edition | 2026.6 | Apache-2.0 |
 | EMQX | 6.3.3 | BSL-1.1 |
 | NanoMQ | 0.25.7 | MIT |
